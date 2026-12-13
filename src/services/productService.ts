@@ -3,6 +3,7 @@ import {
   resolveApiStoreId,
   STATIC_STAFF_ID,
 } from '../config/api';
+import { buildApiHeaders, extractApiErrorMessage } from './apiHelpers';
 import {
   CreateProductApiRequest,
   CreateProductApiResponse,
@@ -35,49 +36,6 @@ const savedByClientProductId = new Map<string, SaveProductResponse>();
 
 export function clearProductRequestCache(): void {
   savedByClientProductId.clear();
-}
-
-function buildHeaders(
-  accessToken?: string | null,
-  includeJsonBody = true,
-): Record<string, string> {
-  const headers: Record<string, string> = {};
-  if (includeJsonBody) {
-    headers['Content-Type'] = 'application/json';
-  }
-  if (accessToken) {
-    headers.Authorization = `Bearer ${accessToken}`;
-  }
-  return headers;
-}
-
-async function extractApiErrorMessage(response: Response): Promise<string> {
-  try {
-    const raw = await response.text();
-    if (!raw) {
-      return `Request failed with status ${response.status}.`;
-    }
-    const parsed = JSON.parse(raw) as {
-      detail?: string | Array<{ msg?: string; loc?: Array<string | number> }>;
-      message?: string;
-      error?: string;
-    };
-    if (typeof parsed.detail === 'string') {
-      return parsed.detail;
-    }
-    if (Array.isArray(parsed.detail) && parsed.detail.length > 0) {
-      return parsed.detail
-        .map(item => item.msg || JSON.stringify(item))
-        .join('; ');
-    }
-    return (
-      parsed.message ||
-      parsed.error ||
-      `Request failed with status ${response.status}.`
-    );
-  } catch {
-    return `Request failed with status ${response.status}.`;
-  }
 }
 
 export function mapApiProductToDetail(
@@ -148,7 +106,7 @@ export async function fetchProducts(
 
   const response = await fetch(url, {
     method: 'GET',
-    headers: buildHeaders(accessToken, false),
+    headers: buildApiHeaders(accessToken, false),
   });
 
   if (!response.ok) {
@@ -193,7 +151,7 @@ export async function fetchProduct(
     `${API_BASE_URL}/products/${encodeURIComponent(productId)}`,
     {
       method: 'GET',
-      headers: buildHeaders(accessToken, false),
+      headers: buildApiHeaders(accessToken, false),
     },
   );
 
@@ -258,7 +216,7 @@ export async function saveProduct(
 
   const httpResponse = await fetch(`${API_BASE_URL}/products`, {
     method: 'POST',
-    headers: buildHeaders(options?.accessToken, true),
+    headers: buildApiHeaders(options?.accessToken, true),
     body: JSON.stringify(apiPayload),
   });
 
@@ -348,7 +306,7 @@ export async function updateProduct(
     `${API_BASE_URL}/products/${encodeURIComponent(payload.product_id)}`,
     {
       method: 'PUT',
-      headers: buildHeaders(options.accessToken, true),
+      headers: buildApiHeaders(options.accessToken, true),
       body: JSON.stringify(options.apiPayload),
     },
   );
@@ -373,7 +331,7 @@ export async function deleteProduct(
     `${API_BASE_URL}/products/${encodeURIComponent(productId)}`,
     {
       method: 'DELETE',
-      headers: buildHeaders(accessToken, false),
+      headers: buildApiHeaders(accessToken, false),
     },
   );
 
@@ -410,7 +368,7 @@ export async function fetchStockMovements({
     `${API_BASE_URL}/stock-movements?${queryParts.join('&')}`,
     {
       method: 'GET',
-      headers: buildHeaders(accessToken, false),
+      headers: buildApiHeaders(accessToken, false),
     },
   );
 

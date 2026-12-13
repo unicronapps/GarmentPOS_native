@@ -165,3 +165,28 @@ GET {{baseUrl}}/products/{{productId}}
 
 ### Delete product
 DELETE {{baseUrl}}/products/{{productId}}
+
+
+### Search variant by barcode (POS scan-to-add-item lookup).
+### Returns the variant joined with its parent product's name/category/brand/gst_rate.
+GET {{baseUrl}}/products/variants/by-barcode?store_id={{storeId}}&barcode=8901234567890
+
+# Response 
+# {
+#   "id": "f89680c6-f0e1-4daf-b37e-ffb003cc1941",
+#   "store_id": "179e1832-170a-49c8-abb6-e4a9a0188834",
+#   "product_id": "bda29074-035c-4e60-8197-313f94aaae4a",
+#   "size": "M",
+#   "colour": "Blackssss",
+#   "barcode": "8901234567890",
+#   "cost_price": "150.00",
+#   "selling_price": "349.00",
+#   "stock_qty": 0,
+#   "low_stock_level": 3,
+#   "is_active": true,
+#   "created_at": "2026-12-13T07:41:49.654Z",
+#   "product_name": "Men's Crew Neck T-Shirt (Updated)",
+#   "category": "T-Shirts",
+#   "brand": "HouseBrand",
+#   "gst_rate": "12.00"
+# }

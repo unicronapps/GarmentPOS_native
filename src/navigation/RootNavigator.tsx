@@ -8,6 +8,9 @@ import { AddProductScreen } from '../screens/AddProductScreen';
 import { ProductDetailsScreen } from '../screens/ProductDetailsScreen';
 import { EditProductScreen } from '../screens/EditProductScreen';
 import { StockMovementsScreen } from '../screens/StockMovementsScreen';
+import { CreateBillScreen } from '../screens/CreateBillScreen';
+import { BillsScreen } from '../screens/BillsScreen';
+import { CustomerDetailsScreen } from '../screens/CustomerDetailsScreen';
 import { AuthScreen } from '../screens/AuthScreen';
 import { useAuth } from '../context/AuthContext';
 
@@ -54,6 +57,21 @@ export function RootNavigator() {
             name="StockMovements"
             component={StockMovementsScreen}
             options={{ title: 'Stock Movements' }}
+          />
+          <Stack.Screen
+            name="CreateBill"
+            component={CreateBillScreen}
+            options={{ title: 'Create Bill' }}
+          />
+          <Stack.Screen
+            name="CustomerBills"
+            component={BillsScreen}
+            options={{ title: 'Customer Bills' }}
+          />
+          <Stack.Screen
+            name="CustomerDetails"
+            component={CustomerDetailsScreen}
+            options={{ title: 'Customer Loyalty' }}
           />
         </>
       ) : (

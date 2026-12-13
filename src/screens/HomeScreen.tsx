@@ -70,16 +70,28 @@ export function HomeScreen({ navigation }: Props) {
 
       <View style={styles.actionBar}>
         <Text style={styles.sectionTitle}>Products</Text>
-        <Pressable
-          testID="home-add-product-button"
-          style={({ pressed }) => [
-            styles.primaryButton,
-            pressed && styles.buttonPressed,
-          ]}
-          onPress={() => navigation.navigate('AddProduct')}
-        >
-          <Text style={styles.primaryButtonText}>+ Add Product</Text>
-        </Pressable>
+        <View style={styles.actionButtons}>
+          <Pressable
+            testID="home-create-bill-button"
+            style={({ pressed }) => [
+              styles.billButton,
+              pressed && styles.buttonPressed,
+            ]}
+            onPress={() => navigation.navigate('CreateBill')}
+          >
+            <Text style={styles.billButtonText}>+ New Bill</Text>
+          </Pressable>
+          <Pressable
+            testID="home-add-product-button"
+            style={({ pressed }) => [
+              styles.primaryButton,
+              pressed && styles.buttonPressed,
+            ]}
+            onPress={() => navigation.navigate('AddProduct')}
+          >
+            <Text style={styles.primaryButtonText}>+ Add Product</Text>
+          </Pressable>
+        </View>
       </View>
 
       {loading && products.length === 0 ? (
@@ -180,8 +192,23 @@ const styles = StyleSheet.create({
   primaryButton: {
     backgroundColor: '#1D4ED8',
     borderRadius: 10,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingVertical: 10,
+  },
+  actionButtons: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  billButton: {
+    backgroundColor: '#16A34A',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  billButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
   },
   primaryButtonText: {
     color: '#FFFFFF',

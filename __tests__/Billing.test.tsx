@@ -1,0 +1,412 @@
+import React from 'react';
+import ReactTestRenderer from 'react-test-renderer';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AuthProvider } from '../src/context/AuthContext';
+import { CreateBillScreen } from '../src/screens/CreateBillScreen';
+import { saveAuthSession } from '../src/storage/authStorage';
+import {
+  API_BASE_URL,
+  STATIC_STAFF_ID,
+  STATIC_STORE_ID,
+} from '../src/config/api';
+import { CreateProductApiResponse } from '../src/types/product';
+import {
+  CreateCustomerRequest,
+  CreateSaleRequest,
+  CustomerRecord,
+} from '../src/types/billing';
+
+const PRODUCT_ID = '46c98d1a-b75a-40fc-a49d-803c45e505ba';
+const VARIANT_ID = 'ad48c885-308f-4d1d-9585-5b46415f73bf';
+
+const catalogProduct: CreateProductApiResponse = {
+  id: PRODUCT_ID,
+  store_id: STATIC_STORE_ID,
+  name: "Men's Crew Neck T-Shirt",
+  category: 'T-Shirts',
+  brand: 'HouseBrand',
+  hsn_code: '6109',
+  gst_rate: '5.00',
+  is_active: true,
+  variants: [
+    {
+      id: VARIANT_ID,
+      store_id: STATIC_STORE_ID,
+      product_id: PRODUCT_ID,
+      size: 'M',
+      colour: 'Black',
+      barcode: '8901234567890',
+      cost_price: '150.00',
+      selling_price: '200.00',
+      stock_qty: 10,
+      low_stock_level: 3,
+      is_active: true,
+    },
+  ],
+  images: [],
+};
+
+const existingCustomer: CustomerRecord = {
+  id: 'cust-existing-1',
+  store_id: STATIC_STORE_ID,
+  phone: '9876543210',
+  name: 'Ramesh Kumar',
+  points_balance: 10,
+  created_at: '2026-12-01T00:00:00.000Z',
+};
+
+function createMockNav() {
+  return {
+    navigation: {
+      addListener: jest.fn(() => () => {}),
+      canGoBack: jest.fn(() => true),
+      goBack: jest.fn(),
+      navigate: jest.fn(),
+      dispatch: jest.fn(),
+    } as unknown as React.ComponentProps<typeof CreateBillScreen>['navigation'],
+    route: {
+      key: 'CreateBill-test',
+      name: 'CreateBill',
+      params: undefined,
+    } as unknown as React.ComponentProps<typeof CreateBillScreen>['route'],
+  };
+}
+
+describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () => {
+  let customersDb: CustomerRecord[];
+
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    customersDb = [{ ...existingCustomer }];
+
+    await saveAuthSession({
+      storeName: 'Urban Threads POS',
+      storeId: STATIC_STORE_ID,
+      phoneNumber: '9876543210',
+      accessToken: 'dummy-token',
+      validPlan: 'PRO',
+      validUpto: '2027-12-13',
+    });
+    jest.restoreAllMocks();
+
+    (globalThis as { fetch?: unknown }).fetch = jest.fn(
+      async (url: string, init?: { method?: string; body?: string }) => {
+        const method = init?.method ?? 'GET';
+
+        if (
+          method === 'GET' &&
+          url === `${API_BASE_URL}/products?store_id=${STATIC_STORE_ID}`
+        ) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => [
+              {
+                id: catalogProduct.id,
+                store_id: catalogProduct.store_id,
+                name: catalogProduct.name,
+                category: catalogProduct.category,
+                brand: catalogProduct.brand,
+                hsn_code: catalogProduct.hsn_code,
+                gst_rate: catalogProduct.gst_rate,
+                is_active: true,
+              },
+            ],
+          };
+        }
+
+        if (
+          method === 'GET' &&
+          url === `${API_BASE_URL}/products/${PRODUCT_ID}`
+        ) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => catalogProduct,
+          };
+        }
+
+        if (
+          method === 'GET' &&
+          url.startsWith(`${API_BASE_URL}/customers?store_id=${STATIC_STORE_ID}&phone=`)
+        ) {
+          const phoneQuery = decodeURIComponent(url.split('&phone=')[1] ?? '');
+          const matches = customersDb.filter(c => c.phone.includes(phoneQuery));
+          return {
+            ok: true,
+            status: 200,
+            json: async () => matches,
+          };
+        }
+
+        if (method === 'POST' && url === `${API_BASE_URL}/customers`) {
+          const body = JSON.parse(init?.body ?? '{}') as CreateCustomerRequest;
+          const created: CustomerRecord = {
+            id: 'cust-new-99',
+            store_id: body.store_id,
+            phone: body.phone,
+            name: body.name,
+            points_balance: 0,
+            created_at: '2026-12-13T10:00:00.000Z',
+          };
+          customersDb.push(created);
+          return {
+            ok: true,
+            status: 201,
+            json: async () => created,
+          };
+        }
+
+        if (method === 'POST' && url === `${API_BASE_URL}/sales`) {
+          const body = JSON.parse(init?.body ?? '{}') as CreateSaleRequest;
+          const totalPaid = body.payments.reduce((s, p) => s + p.amount, 0);
+          return {
+            ok: true,
+            status: 201,
+            json: async () => ({
+              id: 'sale-created-1',
+              store_id: body.store_id,
+              bill_no: 101,
+              customer_id: body.customer_id ?? null,
+              staff_id: body.staff_id,
+              subtotal: totalPaid + (body.discount ?? 0) + (body.points_to_redeem ?? 0),
+              discount: body.discount ?? 0,
+              tax: 0,
+              total: totalPaid,
+              created_at: '2026-12-13T10:01:00.000Z',
+              items: body.items.map((item, idx) => ({
+                id: `sale-item-${idx}`,
+                store_id: body.store_id,
+                sale_id: 'sale-created-1',
+                variant_id: item.variant_id,
+                qty: item.qty,
+                unit_price: 200,
+                unit_cost: 150,
+                gst_rate: 5,
+                line_total: item.qty * 200,
+              })),
+              payments: [],
+            }),
+          };
+        }
+
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [],
+        };
+      },
+    );
+  });
+
+  test('adds items by barcode, finds existing customer by phone, redeems points, and creates sale', async () => {
+    const { navigation, route } = createMockNav();
+    let tree!: ReactTestRenderer.ReactTestRenderer;
+
+    try {
+      await ReactTestRenderer.act(async () => {
+        tree = ReactTestRenderer.create(
+          <AuthProvider>
+            <CreateBillScreen navigation={navigation} route={route} />
+          </AuthProvider>,
+        );
+      });
+
+      // Unknown barcode shows error
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'bill-barcode-input' })
+          .props.onChangeText('000000000000');
+      });
+      await ReactTestRenderer.act(async () => {
+        await tree.root
+          .findByProps({ testID: 'bill-add-barcode-button' })
+          .props.onPress();
+      });
+      expect(
+        tree.root.findByProps({ testID: 'bill-barcode-error' }),
+      ).toBeTruthy();
+
+      // Add known barcode twice -> qty becomes 2 (2 * 200 = 400)
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'bill-barcode-input' })
+          .props.onChangeText('8901234567890');
+      });
+      await ReactTestRenderer.act(async () => {
+        await tree.root
+          .findByProps({ testID: 'bill-add-barcode-button' })
+          .props.onPress();
+      });
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'bill-barcode-input' })
+          .props.onChangeText('8901234567890');
+      });
+      await ReactTestRenderer.act(async () => {
+        await tree.root
+          .findByProps({ testID: 'bill-add-barcode-button' })
+          .props.onPress();
+      });
+
+      expect(
+        tree.root.findByProps({ testID: `cart-qty-${VARIANT_ID}` }).props
+          .children,
+      ).toBe(2);
+
+      // Lookup existing customer -> shows Ramesh Kumar
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'bill-customer-phone-input' })
+          .props.onChangeText('9876543210');
+      });
+      await ReactTestRenderer.act(async () => {
+        await tree.root
+          .findByProps({ testID: 'bill-customer-lookup-button' })
+          .props.onPress();
+      });
+
+      expect(
+        tree.root.findByProps({ testID: 'bill-existing-customer-name' }).props
+          .children,
+      ).toBe('Ramesh Kumar');
+
+      // Redeem 4 points -> total 396
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'bill-points-input' })
+          .props.onChangeText('4');
+      });
+
+      await ReactTestRenderer.act(async () => {
+        await tree.root
+          .findByProps({ testID: 'bill-checkout-button' })
+          .props.onPress();
+      });
+
+      expect(
+        tree.root.findByProps({ testID: 'receipt-bill-no' }).props.children,
+      ).toEqual(['Bill #', 101]);
+
+      const fetchMock = (globalThis as unknown as { fetch: jest.Mock }).fetch;
+      const saleCall = fetchMock.mock.calls.find(
+        call =>
+          call[0] === `${API_BASE_URL}/sales` && call[1]?.method === 'POST',
+      );
+      expect(saleCall).toBeTruthy();
+      const saleBody = JSON.parse(saleCall?.[1].body) as CreateSaleRequest;
+      expect(saleBody).toMatchObject({
+        store_id: STATIC_STORE_ID,
+        staff_id: STATIC_STAFF_ID,
+        customer_id: existingCustomer.id,
+        items: [{ variant_id: VARIANT_ID, qty: 2 }],
+        discount: 0,
+        points_to_redeem: 4,
+        payments: [{ method: 'cash', amount: 396 }],
+      });
+    } finally {
+      await ReactTestRenderer.act(async () => {
+        tree?.unmount();
+      });
+    }
+  }, 15000);
+
+  test('creates a new customer when phone is not found and uses new customer_id in POST /sales', async () => {
+    const { navigation, route } = createMockNav();
+    let tree!: ReactTestRenderer.ReactTestRenderer;
+
+    try {
+      await ReactTestRenderer.act(async () => {
+        tree = ReactTestRenderer.create(
+          <AuthProvider>
+            <CreateBillScreen navigation={navigation} route={route} />
+          </AuthProvider>,
+        );
+      });
+
+      // Add item by barcode
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'bill-barcode-input' })
+          .props.onChangeText('8901234567890');
+      });
+      await ReactTestRenderer.act(async () => {
+        await tree.root
+          .findByProps({ testID: 'bill-add-barcode-button' })
+          .props.onPress();
+      });
+
+      // Lookup unknown phone -> prompts for new customer name
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'bill-customer-phone-input' })
+          .props.onChangeText('9111222333');
+      });
+      await ReactTestRenderer.act(async () => {
+        await tree.root
+          .findByProps({ testID: 'bill-customer-lookup-button' })
+          .props.onPress();
+      });
+
+      expect(
+        tree.root.findByProps({ testID: 'bill-new-customer-form' }),
+      ).toBeTruthy();
+
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'bill-customer-name-input' })
+          .props.onChangeText('Anita Sharma');
+      });
+      await ReactTestRenderer.act(async () => {
+        await tree.root
+          .findByProps({ testID: 'bill-create-customer-button' })
+          .props.onPress();
+      });
+
+      expect(
+        tree.root.findByProps({ testID: 'bill-existing-customer-name' }).props
+          .children,
+      ).toBe('Anita Sharma');
+
+      // Switch payment to UPI and checkout
+      await ReactTestRenderer.act(async () => {
+        tree.root.findByProps({ testID: 'payment-method-upi' }).props.onPress();
+      });
+      await ReactTestRenderer.act(async () => {
+        await tree.root
+          .findByProps({ testID: 'bill-checkout-button' })
+          .props.onPress();
+      });
+
+      const fetchMock = (globalThis as unknown as { fetch: jest.Mock }).fetch;
+      const createCustCall = fetchMock.mock.calls.find(
+        call =>
+          call[0] === `${API_BASE_URL}/customers` &&
+          call[1]?.method === 'POST',
+      );
+      expect(createCustCall).toBeTruthy();
+      expect(JSON.parse(createCustCall?.[1].body)).toEqual({
+        store_id: STATIC_STORE_ID,
+        phone: '9111222333',
+        name: 'Anita Sharma',
+      });
+
+      const saleCall = fetchMock.mock.calls.find(
+        call =>
+          call[0] === `${API_BASE_URL}/sales` && call[1]?.method === 'POST',
+      );
+      const saleBody = JSON.parse(saleCall?.[1].body) as CreateSaleRequest;
+      expect(saleBody).toMatchObject({
+        store_id: STATIC_STORE_ID,
+        staff_id: STATIC_STAFF_ID,
+        customer_id: 'cust-new-99',
+        items: [{ variant_id: VARIANT_ID, qty: 1 }],
+        payments: [{ method: 'upi', amount: 200 }],
+      });
+    } finally {
+      await ReactTestRenderer.act(async () => {
+        tree?.unmount();
+      });
+    }
+  }, 15000);
+});
