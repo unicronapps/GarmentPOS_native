@@ -1,3 +1,4 @@
+import { STATIC_STORE_ID } from '../config/api';
 import { LoginCredentials, TenantAuthData } from '../types/auth';
 
 export const DEMO_CREDENTIALS: Required<LoginCredentials> = {
@@ -33,7 +34,7 @@ export async function dummySignIn(
 
   return {
     storeName: resolvedStoreName,
-    storeId: `STR-${storeSuffix}`,
+    storeId: STATIC_STORE_ID,
     phoneNumber: normalizedPhone,
     accessToken: `dummy-token-${storeSuffix}-${Date.now().toString(36)}`,
     validPlan: 'PRO',

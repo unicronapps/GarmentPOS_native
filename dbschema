@@ -1,0 +1,284 @@
+-- Garment store billing and stock: PostgreSQL 13+
+-- Every shop's rows carry store_id. Composite foreign keys stop one shop's
+-- row from pointing at another shop's data.
+-- IDs are UUIDs so a phone can create records offline and sync later.
+
+BEGIN;
+
+-- ---------- shops and staff ----------
+CREATE TABLE stores (
+  id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name                text NOT NULL,
+  subdomain           text UNIQUE,              -- only if selling online
+  phone               text NOT NULL,
+  address             text,
+  gstin               text,                     -- NULL if not GST registered
+  upi_id              text,                     -- for the QR on bills
+  points_per_100      numeric(8,2)  NOT NULL DEFAULT 0 CHECK (points_per_100 >= 0),
+  rupees_per_point    numeric(8,2)  NOT NULL DEFAULT 0 CHECK (rupees_per_point >= 0),
+  next_bill_no        bigint        NOT NULL DEFAULT 1,
+  created_at          timestamptz   NOT NULL DEFAULT now()
+);
+
+CREATE TABLE staff (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id    uuid NOT NULL REFERENCES stores(id),
+  name        text NOT NULL,
+  phone       text NOT NULL,
+  role        text NOT NULL CHECK (role IN ('owner','manager','cashier')),
+  pin_hash    text,
+  is_active   boolean NOT NULL DEFAULT true,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (store_id, id),
+  UNIQUE (store_id, phone)
+);
+
+-- ---------- catalogue ----------
+CREATE TABLE products (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id    uuid NOT NULL REFERENCES stores(id),
+  name        text NOT NULL,
+  category    text,
+  brand       text,
+  hsn_code    text,
+  gst_rate    numeric(5,2) NOT NULL DEFAULT 0 CHECK (gst_rate >= 0),
+  is_active   boolean NOT NULL DEFAULT true,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (store_id, id)
+);
+
+CREATE TABLE product_images (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id    uuid NOT NULL,
+  product_id  uuid NOT NULL,
+  colour      text,
+  url         text NOT NULL,
+  FOREIGN KEY (store_id, product_id) REFERENCES products (store_id, id)
+);
+
+-- one row per product + size + colour
+CREATE TABLE variants (
+  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id         uuid NOT NULL,
+  product_id       uuid NOT NULL,
+  size             text NOT NULL,
+  colour           text NOT NULL,
+  barcode          text NOT NULL,
+  cost_price       numeric(10,2) NOT NULL DEFAULT 0 CHECK (cost_price >= 0),
+  selling_price    numeric(10,2) NOT NULL CHECK (selling_price >= 0),
+  stock_qty        integer NOT NULL DEFAULT 0,   -- maintained by trigger
+  low_stock_level  integer NOT NULL DEFAULT 2,
+  is_active        boolean NOT NULL DEFAULT true,
+  created_at       timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (store_id, product_id) REFERENCES products (store_id, id),
+  UNIQUE (store_id, id),
+  UNIQUE (store_id, barcode),
+  UNIQUE (product_id, size, colour)
+);
+
+-- ---------- customers ----------
+CREATE TABLE customers (
+  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id        uuid NOT NULL REFERENCES stores(id),
+  phone           text NOT NULL,
+  name            text,
+  points_balance  integer NOT NULL DEFAULT 0,    -- maintained by trigger
+  created_at      timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (store_id, id),
+  UNIQUE (store_id, phone)
+);
+
+-- ---------- billing ----------
+CREATE TABLE sales (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id     uuid NOT NULL REFERENCES stores(id),
+  bill_no      bigint NOT NULL,
+  customer_id  uuid,
+  staff_id     uuid NOT NULL,
+  subtotal     numeric(12,2) NOT NULL,
+  discount     numeric(12,2) NOT NULL DEFAULT 0,
+  tax          numeric(12,2) NOT NULL DEFAULT 0,  -- tax part of total
+  total        numeric(12,2) NOT NULL CHECK (total >= 0),
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (store_id, customer_id) REFERENCES customers (store_id, id),
+  FOREIGN KEY (store_id, staff_id)    REFERENCES staff (store_id, id),
+  UNIQUE (store_id, id),
+  UNIQUE (store_id, bill_no)
+);
+
+CREATE TABLE sale_items (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id    uuid NOT NULL,
+  sale_id     uuid NOT NULL,
+  variant_id  uuid NOT NULL,
+  qty         integer NOT NULL CHECK (qty > 0),
+  unit_price  numeric(10,2) NOT NULL,   -- copied at the time of sale
+  unit_cost   numeric(10,2) NOT NULL,   -- copied, so old profit stays right
+  gst_rate    numeric(5,2)  NOT NULL DEFAULT 0,
+  line_total  numeric(12,2) NOT NULL,   -- after discount, what was paid
+  FOREIGN KEY (store_id, sale_id)    REFERENCES sales (store_id, id),
+  FOREIGN KEY (store_id, variant_id) REFERENCES variants (store_id, id),
+  UNIQUE (store_id, id)
+);
+
+-- ---------- returns and exchanges ----------
+-- An exchange is a return plus a new sale, linked by exchange_sale_id.
+CREATE TABLE returns (
+  id                uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id          uuid NOT NULL REFERENCES stores(id),
+  sale_id           uuid NOT NULL,         -- original bill
+  exchange_sale_id  uuid,                  -- new bill, if exchanged
+  staff_id          uuid NOT NULL,
+  reason            text,
+  created_at        timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (store_id, sale_id)          REFERENCES sales (store_id, id),
+  FOREIGN KEY (store_id, exchange_sale_id) REFERENCES sales (store_id, id),
+  FOREIGN KEY (store_id, staff_id)         REFERENCES staff (store_id, id),
+  UNIQUE (store_id, id)
+);
+
+CREATE TABLE return_items (
+  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id       uuid NOT NULL,
+  return_id      uuid NOT NULL,
+  sale_item_id   uuid NOT NULL,
+  qty            integer NOT NULL CHECK (qty > 0),
+  refund_amount  numeric(12,2) NOT NULL CHECK (refund_amount >= 0),
+  FOREIGN KEY (store_id, return_id)    REFERENCES returns (store_id, id),
+  FOREIGN KEY (store_id, sale_item_id) REFERENCES sale_items (store_id, id)
+);
+
+-- ---------- money ----------
+-- Positive = received, negative = refunded.
+-- 'exchange_credit' moves value from a return to the new bill; it is not cash.
+CREATE TABLE payments (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id    uuid NOT NULL REFERENCES stores(id),
+  sale_id     uuid,
+  return_id   uuid,
+  staff_id    uuid NOT NULL,
+  method      text NOT NULL CHECK (method IN ('cash','upi','card','exchange_credit')),
+  amount      numeric(12,2) NOT NULL CHECK (amount <> 0),
+  reference   text,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  CHECK (sale_id IS NOT NULL OR return_id IS NOT NULL),
+  FOREIGN KEY (store_id, sale_id)   REFERENCES sales (store_id, id),
+  FOREIGN KEY (store_id, return_id) REFERENCES returns (store_id, id),
+  FOREIGN KEY (store_id, staff_id)  REFERENCES staff (store_id, id)
+);
+
+-- ---------- ledgers ----------
+CREATE TABLE stock_movements (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id    uuid NOT NULL,
+  variant_id  uuid NOT NULL,
+  qty         integer NOT NULL CHECK (qty <> 0),   -- + in, - out
+  reason      text NOT NULL CHECK (reason IN ('purchase','sale','return','damage','correction')),
+  sale_id     uuid,
+  return_id   uuid,
+  staff_id    uuid NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (store_id, variant_id) REFERENCES variants (store_id, id),
+  FOREIGN KEY (store_id, sale_id)    REFERENCES sales (store_id, id),
+  FOREIGN KEY (store_id, return_id)  REFERENCES returns (store_id, id),
+  FOREIGN KEY (store_id, staff_id)   REFERENCES staff (store_id, id)
+);
+
+CREATE TABLE loyalty_entries (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  store_id     uuid NOT NULL,
+  customer_id  uuid NOT NULL,
+  sale_id      uuid,
+  return_id    uuid,
+  points       integer NOT NULL CHECK (points <> 0),  -- + earned, - used
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  FOREIGN KEY (store_id, customer_id) REFERENCES customers (store_id, id),
+  FOREIGN KEY (store_id, sale_id)     REFERENCES sales (store_id, id),
+  FOREIGN KEY (store_id, return_id)   REFERENCES returns (store_id, id)
+);
+
+-- ---------- triggers ----------
+CREATE FUNCTION apply_stock_movement() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE variants SET stock_qty = stock_qty + NEW.qty WHERE id = NEW.variant_id;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER trg_stock AFTER INSERT ON stock_movements
+  FOR EACH ROW EXECUTE FUNCTION apply_stock_movement();
+
+CREATE FUNCTION apply_loyalty_entry() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  UPDATE customers SET points_balance = points_balance + NEW.points WHERE id = NEW.customer_id;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER trg_loyalty AFTER INSERT ON loyalty_entries
+  FOR EACH ROW EXECUTE FUNCTION apply_loyalty_entry();
+
+-- ledgers are history: correct a mistake with a new row
+CREATE FUNCTION forbid_change() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  RAISE EXCEPTION '% is append-only', TG_TABLE_NAME;
+END $$;
+CREATE TRIGGER trg_stock_ro BEFORE UPDATE OR DELETE ON stock_movements
+  FOR EACH ROW EXECUTE FUNCTION forbid_change();
+CREATE TRIGGER trg_loyalty_ro BEFORE UPDATE OR DELETE ON loyalty_entries
+  FOR EACH ROW EXECUTE FUNCTION forbid_change();
+
+-- cannot return more than was bought, or return against the wrong bill
+CREATE FUNCTION check_return_item() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  sold integer;
+  bill uuid;
+  already integer;
+BEGIN
+  SELECT qty, sale_id INTO sold, bill FROM sale_items WHERE id = NEW.sale_item_id FOR UPDATE;
+  IF bill IS DISTINCT FROM (SELECT sale_id FROM returns WHERE id = NEW.return_id) THEN
+    RAISE EXCEPTION 'item is not on the bill being returned';
+  END IF;
+  SELECT COALESCE(SUM(qty), 0) INTO already FROM return_items WHERE sale_item_id = NEW.sale_item_id;
+  IF already + NEW.qty > sold THEN
+    RAISE EXCEPTION 'return quantity exceeds quantity sold';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER trg_return_check BEFORE INSERT ON return_items
+  FOR EACH ROW EXECUTE FUNCTION check_return_item();
+
+-- ---------- indexes ----------
+CREATE INDEX ON variants (product_id);
+CREATE INDEX ON sales (store_id, created_at);
+CREATE INDEX ON sale_items (sale_id);
+CREATE INDEX ON sale_items (variant_id);
+CREATE INDEX ON payments (store_id, created_at);
+CREATE INDEX ON stock_movements (variant_id, created_at);
+
+-- ---------- reports ----------
+-- in stock, stocked at least 60 days ago, and not sold in the last 60 days
+CREATE VIEW slow_stock AS
+SELECT v.store_id, v.id AS variant_id, p.name, v.size, v.colour, v.stock_qty,
+       MAX(m.created_at) FILTER (WHERE m.reason = 'sale') AS last_sold_at
+FROM variants v
+JOIN products p ON p.id = v.product_id
+JOIN stock_movements m ON m.variant_id = v.id
+WHERE v.stock_qty > 0
+GROUP BY v.id, p.name
+HAVING MIN(m.created_at) < now() - interval '60 days'
+   AND COALESCE(MAX(m.created_at) FILTER (WHERE m.reason = 'sale'), '-infinity')
+       < now() - interval '60 days';
+
+-- day-end money by method (Indian time)
+CREATE VIEW daily_collections AS
+SELECT store_id, (created_at AT TIME ZONE 'Asia/Kolkata')::date AS day,
+       method, SUM(amount) AS amount
+FROM payments
+WHERE method <> 'exchange_credit'
+GROUP BY 1, 2, 3;
+
+-- sales billed by each staff member (before returns)
+CREATE VIEW daily_staff_sales AS
+SELECT store_id, (created_at AT TIME ZONE 'Asia/Kolkata')::date AS day,
+       staff_id, COUNT(*) AS bills, SUM(total) AS billed
+FROM sales
+GROUP BY 1, 2, 3;
+
+COMMIT;

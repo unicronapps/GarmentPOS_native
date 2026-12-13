@@ -8,3 +8,10 @@ jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default,
 );
+
+global.fetch = jest.fn(async () => ({
+  ok: true,
+  status: 200,
+  json: async () => [],
+  text: async () => '[]',
+}));

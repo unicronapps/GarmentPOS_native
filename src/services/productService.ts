@@ -1,0 +1,455 @@
+import {
+  API_BASE_URL,
+  resolveApiStoreId,
+  STATIC_STAFF_ID,
+} from '../config/api';
+import {
+  CreateProductApiRequest,
+  CreateProductApiResponse,
+  FetchProductResponse,
+  ProductDetail,
+  ProductImageRecord,
+  ProductSummary,
+  ProductVariantDetail,
+  ProductVariantRecord,
+  SaveProductRequest,
+  SaveProductResponse,
+  StockMovementItem,
+  UpdateProductApiRequest,
+  UpdateProductRequest,
+  UpdateProductResponse,
+} from '../types/product';
+
+export interface SaveProductOptions {
+  accessToken?: string | null;
+  lowStockLevel?: number;
+  staffId?: string;
+}
+
+export interface UpdateProductOptions {
+  accessToken?: string | null;
+  apiPayload?: UpdateProductApiRequest;
+}
+
+const savedByClientProductId = new Map<string, SaveProductResponse>();
+
+export function clearProductRequestCache(): void {
+  savedByClientProductId.clear();
+}
+
+function buildHeaders(
+  accessToken?: string | null,
+  includeJsonBody = true,
+): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (includeJsonBody) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (accessToken) {
+    headers.Authorization = `Bearer ${accessToken}`;
+  }
+  return headers;
+}
+
+async function extractApiErrorMessage(response: Response): Promise<string> {
+  try {
+    const raw = await response.text();
+    if (!raw) {
+      return `Request failed with status ${response.status}.`;
+    }
+    const parsed = JSON.parse(raw) as {
+      detail?: string | Array<{ msg?: string; loc?: Array<string | number> }>;
+      message?: string;
+      error?: string;
+    };
+    if (typeof parsed.detail === 'string') {
+      return parsed.detail;
+    }
+    if (Array.isArray(parsed.detail) && parsed.detail.length > 0) {
+      return parsed.detail
+        .map(item => item.msg || JSON.stringify(item))
+        .join('; ');
+    }
+    return (
+      parsed.message ||
+      parsed.error ||
+      `Request failed with status ${response.status}.`
+    );
+  } catch {
+    return `Request failed with status ${response.status}.`;
+  }
+}
+
+export function mapApiProductToDetail(
+  apiData: CreateProductApiResponse,
+): ProductDetail {
+  const variants: ProductVariantDetail[] = (apiData.variants ?? []).map(v => ({
+    id: v.id,
+    product_id: v.product_id ?? apiData.id,
+    store_id: v.store_id ?? apiData.store_id,
+    size: v.size,
+    colour: v.colour,
+    barcode: v.barcode,
+    cost_price: Number(v.cost_price ?? 0),
+    selling_price: Number(v.selling_price ?? 0),
+    stock_qty: Number(v.stock_qty ?? 0),
+    low_stock_level: Number(v.low_stock_level ?? 3),
+    is_active: v.is_active ?? true,
+  }));
+
+  const defaultCost = variants.length > 0 ? variants[0].cost_price : null;
+  const defaultSelling = variants.length > 0 ? variants[0].selling_price : 0;
+  const defaultLowStock = variants.length > 0 ? variants[0].low_stock_level : 3;
+
+  const productImages: ProductImageRecord[] = (apiData.images ?? []).map(
+    img => ({
+      id: img.id,
+      product_id: img.product_id ?? apiData.id,
+      colour: img.colour ?? 'Default',
+      image_uri: img.url,
+    }),
+  );
+
+  return {
+    product: {
+      id: apiData.id,
+      store_id: apiData.store_id,
+      name: apiData.name,
+      category: apiData.category,
+      brand: apiData.brand,
+      hsn_code: apiData.hsn_code,
+      gst_rate:
+        apiData.gst_rate !== undefined && apiData.gst_rate !== null
+          ? Number(apiData.gst_rate)
+          : 0,
+      cost_price: defaultCost,
+      selling_price: defaultSelling,
+      low_stock_level: defaultLowStock,
+      is_active: apiData.is_active ?? true,
+      created_at: apiData.created_at ?? new Date().toISOString(),
+    },
+    product_images: productImages,
+    variants,
+  };
+}
+
+export async function getKnownStoreBarcodes(
+  _storeId: string,
+): Promise<Set<string>> {
+  return new Set<string>();
+}
+
+export async function fetchProducts(
+  storeId?: string | null,
+  accessToken?: string | null,
+): Promise<ProductSummary[]> {
+  const apiStoreId = resolveApiStoreId(storeId);
+  const url = `${API_BASE_URL}/products?store_id=${encodeURIComponent(apiStoreId)}`;
+
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: buildHeaders(accessToken, false),
+  });
+
+  if (!response.ok) {
+    throw new Error(await extractApiErrorMessage(response));
+  }
+
+  const items = (await response.json()) as Array<{
+    id: string;
+    store_id: string;
+    name: string;
+    category: string | null;
+    brand: string | null;
+    hsn_code: string | null;
+    gst_rate: number | string;
+    is_active?: boolean;
+    created_at?: string;
+  }>;
+
+  if (!Array.isArray(items)) {
+    return [];
+  }
+
+  return items.map(item => ({
+    id: item.id,
+    store_id: item.store_id,
+    name: item.name,
+    category: item.category ?? null,
+    brand: item.brand ?? null,
+    hsn_code: item.hsn_code ?? null,
+    gst_rate: Number(item.gst_rate ?? 0),
+    is_active: item.is_active ?? true,
+    created_at: item.created_at ?? '',
+  }));
+}
+
+export async function fetchProduct(
+  productId: string,
+  _storeId?: string,
+  accessToken?: string | null,
+): Promise<FetchProductResponse> {
+  const response = await fetch(
+    `${API_BASE_URL}/products/${encodeURIComponent(productId)}`,
+    {
+      method: 'GET',
+      headers: buildHeaders(accessToken, false),
+    },
+  );
+
+  if (response.status === 404) {
+    return null;
+  }
+
+  if (!response.ok) {
+    throw new Error(await extractApiErrorMessage(response));
+  }
+
+  const data = (await response.json()) as CreateProductApiResponse;
+  return mapApiProductToDetail(data);
+}
+
+export async function saveProduct(
+  request: SaveProductRequest,
+  options?: SaveProductOptions,
+): Promise<SaveProductResponse> {
+  // Idempotency guard: retrying with the same client product UUID returns the stored result.
+  const cached = savedByClientProductId.get(request.product.id);
+  if (cached) {
+    return {
+      ...cached,
+      deduplicated: true,
+    };
+  }
+
+  const apiStoreId = resolveApiStoreId(request.product.store_id);
+  const apiStaffId = options?.staffId ?? STATIC_STAFF_ID;
+  const resolvedLowStockLevel = options?.lowStockLevel ?? 3;
+  const stockQtyByVariantId = new Map<string, number>();
+  for (const movement of request.stock_movements) {
+    stockQtyByVariantId.set(
+      movement.variant_id,
+      (stockQtyByVariantId.get(movement.variant_id) ?? 0) + movement.qty_delta,
+    );
+  }
+
+  const apiPayload: CreateProductApiRequest = {
+    store_id: apiStoreId,
+    staff_id: apiStaffId,
+    name: request.product.name,
+    category: request.product.category,
+    brand: request.product.brand,
+    hsn_code: request.product.hsn_code,
+    gst_rate: request.product.gst_rate ?? 0,
+    variants: request.variants.map(variant => ({
+      size: variant.size,
+      colour: variant.colour,
+      barcode: variant.barcode,
+      cost_price: variant.cost_price ?? 0,
+      selling_price: variant.selling_price,
+      low_stock_level: resolvedLowStockLevel,
+      opening_qty: stockQtyByVariantId.get(variant.id) ?? 0,
+    })),
+    images: request.product_images.map(image => ({
+      colour: image.colour,
+      url: image.image_uri,
+    })),
+  };
+
+  const httpResponse = await fetch(`${API_BASE_URL}/products`, {
+    method: 'POST',
+    headers: buildHeaders(options?.accessToken, true),
+    body: JSON.stringify(apiPayload),
+  });
+
+  if (!httpResponse.ok) {
+    throw new Error(await extractApiErrorMessage(httpResponse));
+  }
+
+  const created = (await httpResponse.json()) as CreateProductApiResponse;
+  const createdProductId = created.id || request.product.id;
+
+  const mappedVariants: ProductVariantRecord[] =
+    Array.isArray(created.variants) && created.variants.length > 0
+      ? created.variants.map(v => ({
+          id: v.id,
+          product_id: v.product_id ?? createdProductId,
+          store_id: v.store_id ?? created.store_id ?? apiStoreId,
+          size: v.size,
+          colour: v.colour,
+          barcode: v.barcode,
+          cost_price: Number(v.cost_price),
+          selling_price: Number(v.selling_price),
+          is_active: v.is_active ?? true,
+        }))
+      : request.variants.map(v => ({
+          ...v,
+          product_id: createdProductId,
+          store_id: apiStoreId,
+        }));
+
+  const mappedImages: ProductImageRecord[] =
+    Array.isArray(created.images) && created.images.length > 0
+      ? created.images.map(img => ({
+          id: img.id,
+          product_id: img.product_id ?? createdProductId,
+          colour: img.colour ?? 'Default',
+          image_uri: img.url,
+        }))
+      : request.product_images.map(img => ({
+          ...img,
+          product_id: createdProductId,
+        }));
+
+  const response: SaveProductResponse = {
+    success: true,
+    deduplicated: false,
+    product: {
+      ...request.product,
+      id: createdProductId,
+      store_id: created.store_id ?? apiStoreId,
+      name: created.name ?? request.product.name,
+      category:
+        created.category !== undefined
+          ? created.category
+          : request.product.category,
+      brand:
+        created.brand !== undefined ? created.brand : request.product.brand,
+      hsn_code:
+        created.hsn_code !== undefined
+          ? created.hsn_code
+          : request.product.hsn_code,
+      gst_rate:
+        created.gst_rate !== undefined
+          ? Number(created.gst_rate)
+          : request.product.gst_rate,
+      created_at: created.created_at ?? request.product.created_at,
+    },
+    product_images: mappedImages,
+    variants: mappedVariants,
+    stock_movements: request.stock_movements,
+    saved_at: new Date().toISOString(),
+  };
+
+  savedByClientProductId.set(request.product.id, response);
+
+  return response;
+}
+
+export async function updateProduct(
+  payload: UpdateProductRequest,
+  options?: UpdateProductOptions,
+): Promise<UpdateProductResponse> {
+  if (!options?.apiPayload) {
+    throw new Error('apiPayload is required to update product on server.');
+  }
+
+  const httpResponse = await fetch(
+    `${API_BASE_URL}/products/${encodeURIComponent(payload.product_id)}`,
+    {
+      method: 'PUT',
+      headers: buildHeaders(options.accessToken, true),
+      body: JSON.stringify(options.apiPayload),
+    },
+  );
+
+  if (!httpResponse.ok) {
+    throw new Error(await extractApiErrorMessage(httpResponse));
+  }
+
+  const updated = (await httpResponse.json()) as CreateProductApiResponse;
+  return {
+    success: true,
+    data: mapApiProductToDetail(updated),
+    updated_at: new Date().toISOString(),
+  };
+}
+
+export async function deleteProduct(
+  productId: string,
+  accessToken?: string | null,
+): Promise<void> {
+  const httpResponse = await fetch(
+    `${API_BASE_URL}/products/${encodeURIComponent(productId)}`,
+    {
+      method: 'DELETE',
+      headers: buildHeaders(accessToken, false),
+    },
+  );
+
+  if (!httpResponse.ok && httpResponse.status !== 204) {
+    throw new Error(await extractApiErrorMessage(httpResponse));
+  }
+}
+
+export interface FetchStockMovementsParams {
+  storeId?: string | null;
+  productId?: string;
+  variantId?: string;
+  accessToken?: string | null;
+}
+
+export async function fetchStockMovements({
+  storeId,
+  productId,
+  variantId,
+  accessToken,
+}: FetchStockMovementsParams): Promise<StockMovementItem[]> {
+  const apiStoreId = resolveApiStoreId(storeId);
+  const queryParts = [`store_id=${encodeURIComponent(apiStoreId)}`];
+
+  if (variantId) {
+    queryParts.push(`variant_id=${encodeURIComponent(variantId)}`);
+  } else if (productId) {
+    queryParts.push(`product_id=${encodeURIComponent(productId)}`);
+  } else {
+    throw new Error('Either productId or variantId is required.');
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/stock-movements?${queryParts.join('&')}`,
+    {
+      method: 'GET',
+      headers: buildHeaders(accessToken, false),
+    },
+  );
+
+  if (!response.ok) {
+    throw new Error(await extractApiErrorMessage(response));
+  }
+
+  const items = (await response.json()) as Array<{
+    id: string;
+    store_id: string;
+    variant_id: string;
+    qty?: number;
+    qty_delta?: number;
+    reason: string;
+    sale_id?: string | null;
+    return_id?: string | null;
+    staff_id: string;
+    created_at: string;
+    size?: string;
+    colour?: string;
+    barcode?: string;
+  }>;
+
+  if (!Array.isArray(items)) {
+    return [];
+  }
+
+  return items.map(item => ({
+    id: item.id,
+    store_id: item.store_id,
+    variant_id: item.variant_id,
+    qty: Number(item.qty ?? item.qty_delta ?? 0),
+    reason: item.reason,
+    sale_id: item.sale_id ?? null,
+    return_id: item.return_id ?? null,
+    staff_id: item.staff_id,
+    created_at: item.created_at,
+    ...(item.size ? { size: item.size } : {}),
+    ...(item.colour ? { colour: item.colour } : {}),
+    ...(item.barcode ? { barcode: item.barcode } : {}),
+  }));
+}

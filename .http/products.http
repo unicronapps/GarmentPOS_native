@@ -1,0 +1,167 @@
+@baseUrl = http://192.168.29.47:8000
+@storeId = 179e1832-170a-49c8-abb6-e4a9a0188834
+@productId = bda29074-035c-4e60-8197-313f94aaae4a
+
+@staffId = dfb65bee-8af6-47a2-8fc6-755b21272b00
+
+### Create product with variants and images (single save)
+POST {{baseUrl}}/products
+Content-Type: application/json
+POST {{baseUrl}}/products
+Content-Type: application/json
+
+{
+  "store_id": "{{storeId}}",
+  "staff_id": "{{staffId}}",
+  "name": "Men's Crew Neck T-Shirt",
+  "category": "T-Shirts",
+  "brand": "HouseBrand",
+  "hsn_code": "6109",
+  "gst_rate": 5,
+  "variants": [
+    {
+      "size": "M",
+      "colour": "Black",
+      "barcode": "8901234567890",
+      "cost_price": 150,
+      "selling_price": 399,
+      "low_stock_level": 3,
+      "opening_qty": 20
+    },
+    {
+      "size": "L",
+      "colour": "Black",
+      "barcode": "8901234567891",
+      "cost_price": 150,
+      "selling_price": 399,
+      "low_stock_level": 3,
+      "opening_qty": 15
+    }
+  ],
+  "images": [
+    { "colour": "Black", "url": "https://example.com/images/tshirt-black.jpg" }
+  ]
+}
+
+
+### Edit product: update existing variant/image, add a new variant,
+### and drop any variant/image not included in this payload.
+### Replace the variant/image "id" values with real ones from the create response.
+PUT {{baseUrl}}/products/{{productId}}
+Content-Type: application/json
+
+{
+  "store_id": "{{storeId}}",
+  "staff_id": "{{staffId}}",
+  "name": "Men's Crew Neck T-Shirt (Updated)",
+  "category": "T-Shirts",
+  "brand": "HouseBrand",
+  "hsn_code": "6109",
+  "gst_rate": 12,
+  "variants": [
+    {
+      "id": "f89680c6-f0e1-4daf-b37e-ffb003cc1941",
+      "size": "M",
+      "colour": "Blackssss",
+      "barcode": "8901234567890",
+      "cost_price": 150,
+      "selling_price": 349,
+      "low_stock_level": 3
+    },
+    {
+      "size": "XL",
+      "colour": "Black",
+      "barcode": "8901234567892",
+      "cost_price": 150,
+      "selling_price": 399,
+      "low_stock_level": 3,
+      "opening_qty": 10
+    }
+  ],
+  "images": [
+    {
+      "id": "2c6f6e9b-17cc-4b66-80b7-58b254ee0e5b",
+      "colour": "Black",
+      "url": "https://example.com/images/tshirt-black-v2.jpg"
+    }
+  ]
+}
+
+### List all products
+GET {{baseUrl}}/products
+
+# [
+#   {
+#     "id": "bda29074-035c-4e60-8197-313f94aaae4a",
+#     "store_id": "179e1832-170a-49c8-abb6-e4a9a0188834",
+#     "name": "Men's Crew Neck T-Shirt (Updated)",
+#     "category": "T-Shirts",
+#     "brand": "HouseBrand",
+#     "hsn_code": "6109",
+#     "gst_rate": "12.00",
+#     "is_active": true,
+#     "created_at": "2026-12-13T07:41:49.654Z"
+#   }
+# ]
+
+
+### List products for a store
+GET {{baseUrl}}/products?store_id={{storeId}}
+
+### Get product by id (includes variants and images)
+GET {{baseUrl}}/products/{{productId}}
+
+# Response example
+# {
+#   "id": "bda29074-035c-4e60-8197-313f94aaae4a",
+#   "store_id": "179e1832-170a-49c8-abb6-e4a9a0188834",
+#   "name": "Men's Crew Neck T-Shirt (Updated)",
+#   "category": "T-Shirts",
+#   "brand": "HouseBrand",
+#   "hsn_code": "6109",
+#   "gst_rate": "12.00",
+#   "is_active": true,
+#   "created_at": "2026-12-13T07:41:49.654Z",
+#   "variants": [
+#     {
+#       "id": "f89680c6-f0e1-4daf-b37e-ffb003cc1941",
+#       "store_id": "179e1832-170a-49c8-abb6-e4a9a0188834",
+#       "product_id": "bda29074-035c-4e60-8197-313f94aaae4a",
+#       "size": "M",
+#       "colour": "Blackssss",
+#       "barcode": "8901234567890",
+#       "cost_price": "150.00",
+#       "selling_price": "349.00",
+#       "stock_qty": 0,
+#       "low_stock_level": 3,
+#       "is_active": true,
+#       "created_at": "2026-12-13T07:41:49.654Z"
+#     },
+#     {
+#       "id": "c660a80c-f747-4950-b183-26eb561858fb",
+#       "store_id": "179e1832-170a-49c8-abb6-e4a9a0188834",
+#       "product_id": "bda29074-035c-4e60-8197-313f94aaae4a",
+#       "size": "XL",
+#       "colour": "Black",
+#       "barcode": "8901234567892",
+#       "cost_price": "150.00",
+#       "selling_price": "399.00",
+#       "stock_qty": 0,
+#       "low_stock_level": 3,
+#       "is_active": true,
+#       "created_at": "2026-12-13T07:43:31.576Z"
+#     }
+#   ],
+#   "images": [
+#     {
+#       "id": "2c6f6e9b-17cc-4b66-80b7-58b254ee0e5b",
+#       "store_id": "179e1832-170a-49c8-abb6-e4a9a0188834",
+#       "product_id": "bda29074-035c-4e60-8197-313f94aaae4a",
+#       "colour": "Black",
+#       "url": "https://example.com/images/tshirt-black-v2.jpg"
+#     }
+#   ]
+# }
+
+### Delete product
+DELETE {{baseUrl}}/products/{{productId}}

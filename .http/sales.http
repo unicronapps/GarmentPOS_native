@@ -1,0 +1,53 @@
+@baseUrl = http://192.168.29.47:8000
+@storeId = 179e1832-170a-49c8-abb6-e4a9a0188834
+@staffId = dfb65bee-8af6-47a2-8fc6-755b21272b00
+@customerId = 00000000-0000-0000-0000-000000000000
+@variantId = 00000000-0000-0000-0000-000000000000
+@saleId = 00000000-0000-0000-0000-000000000000
+
+### Create a sale (checkout). Decrements stock (stock_movements, reason: sale),
+### records payments, and earns loyalty points on the customer (1 point per
+### ₹100 of total), all in one transaction.
+POST {{baseUrl}}/sales
+Content-Type: application/json
+
+{
+  "store_id": "{{storeId}}",
+  "staff_id": "{{staffId}}",
+  "customer_id": "{{customerId}}",
+  "items": [
+    { "variant_id": "{{variantId}}", "qty": 2 }
+  ],
+  "discount": 0,
+  "payments": [
+    { "method": "cash", "amount": 400 }
+  ]
+}
+
+### Create a sale redeeming loyalty points. points_to_redeem is subtracted
+### from the total at 1 point = ₹1; fails with 400 if the customer doesn't
+### have enough points_balance.
+POST {{baseUrl}}/sales
+Content-Type: application/json
+
+{
+  "store_id": "{{storeId}}",
+  "staff_id": "{{staffId}}",
+  "customer_id": "{{customerId}}",
+  "items": [
+    { "variant_id": "{{variantId}}", "qty": 1 }
+  ],
+  "points_to_redeem": 4,
+  "payments": [
+    { "method": "cash", "amount": 196 }
+  ]
+}
+
+### List sales for a store
+GET {{baseUrl}}/sales?store_id={{storeId}}
+
+### List sales for a customer
+GET {{baseUrl}}/sales?store_id={{storeId}}&customer_id={{customerId}}
+
+### Get sale by id (includes items and payments)
+GET {{baseUrl}}/sales/{{saleId}}

@@ -1,3 +1,7 @@
+const syncEnv = require('./scripts/sync-env');
+
+syncEnv(__dirname);
+
 module.exports = {
   preset: '@react-native/jest-preset',
   setupFiles: ['./jest.setup.js'],

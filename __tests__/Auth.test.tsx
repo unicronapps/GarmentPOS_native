@@ -10,11 +10,12 @@ import {
   loadAuthSession,
   saveAuthSession,
 } from '../src/storage/authStorage';
+import { STATIC_STORE_ID } from '../src/config/api';
 import { TenantAuthData } from '../src/types/auth';
 
 const sampleSession: TenantAuthData = {
   storeName: 'Silk & Stitch Boutique',
-  storeId: 'STR-4321',
+  storeId: STATIC_STORE_ID,
   phoneNumber: '9876544321',
   accessToken: 'dummy-token-4321-abc',
   validPlan: 'PRO',
@@ -64,7 +65,7 @@ describe('Auth storage and persistence flow', () => {
       expect(persisted).not.toBeNull();
       expect(persisted?.storeName).toBe('Urban Threads POS');
       expect(persisted?.phoneNumber).toBe('9876543210');
-      expect(persisted?.storeId).toBe('STR-3210');
+      expect(persisted?.storeId).toBe(STATIC_STORE_ID);
       expect(persisted?.validPlan).toBe('PRO');
       expect(typeof persisted?.accessToken).toBe('string');
       expect(typeof persisted?.validUpto).toBe('string');

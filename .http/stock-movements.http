@@ -1,0 +1,10 @@
+@baseUrl = http://192.168.29.47:8000
+@storeId = 179e1832-170a-49c8-abb6-e4a9a0188834
+@variantId = ad48c885-308f-4d1d-9585-5b46415f73bf
+@productId = 46c98d1a-b75a-40fc-a49d-803c45e505ba
+
+### Stock movement history for one variant, newest first
+GET {{baseUrl}}/stock-movements?store_id={{storeId}}&variant_id={{variantId}}
+
+### Stock movement history for every variant of a product, newest first
+GET {{baseUrl}}/stock-movements?store_id={{storeId}}&product_id={{productId}}

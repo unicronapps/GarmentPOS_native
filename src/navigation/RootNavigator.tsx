@@ -4,6 +4,10 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { RootStackParamList } from './types';
 import { TabNavigator } from './TabNavigator';
 import { DetailsScreen } from '../screens/DetailsScreen';
+import { AddProductScreen } from '../screens/AddProductScreen';
+import { ProductDetailsScreen } from '../screens/ProductDetailsScreen';
+import { EditProductScreen } from '../screens/EditProductScreen';
+import { StockMovementsScreen } from '../screens/StockMovementsScreen';
 import { AuthScreen } from '../screens/AuthScreen';
 import { useAuth } from '../context/AuthContext';
 
@@ -31,6 +35,26 @@ export function RootNavigator() {
             options={{ headerShown: false }}
           />
           <Stack.Screen name="Details" component={DetailsScreen} />
+          <Stack.Screen
+            name="AddProduct"
+            component={AddProductScreen}
+            options={{ title: 'Add Product' }}
+          />
+          <Stack.Screen
+            name="ProductDetails"
+            component={ProductDetailsScreen}
+            options={{ title: 'Product Details' }}
+          />
+          <Stack.Screen
+            name="EditProduct"
+            component={EditProductScreen}
+            options={{ title: 'Edit Product' }}
+          />
+          <Stack.Screen
+            name="StockMovements"
+            component={StockMovementsScreen}
+            options={{ title: 'Stock Movements' }}
+          />
         </>
       ) : (
         <Stack.Screen

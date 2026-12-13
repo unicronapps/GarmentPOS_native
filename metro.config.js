@@ -1,4 +1,7 @@
 const { getDefaultConfig, mergeConfig } = require('@react-native/metro-config');
+const syncEnv = require('./scripts/sync-env');
+
+syncEnv(__dirname);
 
 /**
  * Metro configuration
