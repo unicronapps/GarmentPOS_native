@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -25,9 +24,9 @@ import {
   BillCartItem,
   CustomerRecord,
   PaymentMethod,
-  SaleRecord,
 } from '../types/billing';
 import { sanitizeIntegerInput } from '../utils/variantGrid';
+import { VariantLabelInfo } from '../utils/whatsappBill';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CreateBill'>;
 
@@ -75,7 +74,6 @@ export function CreateBillScreen({ navigation }: Props) {
 
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [completedSale, setCompletedSale] = useState<SaleRecord | null>(null);
 
   const refreshBarcodeIndex = useCallback(async () => {
     const index = await loadStoreBarcodeIndex(storeId, accessToken);
@@ -344,8 +342,22 @@ export function CreateBillScreen({ navigation }: Props) {
         accessToken,
       );
 
-      setCompletedSale(sale);
+      const variantLabels: Record<string, VariantLabelInfo> = {};
+      for (const item of cartItems) {
+        variantLabels[item.variantId] = {
+          productName: item.productName,
+          colour: item.colour,
+          size: item.size,
+        };
+      }
+
       refreshBarcodeIndex().catch(() => {});
+      navigation.replace('BillDetails', {
+        saleId: sale.id,
+        initialSale: sale,
+        customer: customerForSale ?? null,
+        variantLabels,
+      });
     } catch (error) {
       setSubmitError(
         error instanceof Error
@@ -356,23 +368,6 @@ export function CreateBillScreen({ navigation }: Props) {
       submitLockRef.current = false;
       setIsSubmitting(false);
     }
-  };
-
-  const handleResetBill = () => {
-    setCompletedSale(null);
-    setCartItems([]);
-    setBarcodeInput('');
-    setBarcodeError(null);
-    setCustomerPhone('');
-    setCustomerNameInput('');
-    setCustomerStatus('idle');
-    setSelectedCustomer(null);
-    setCustomerError(null);
-    setDiscountText('');
-    setPointsText('');
-    setPaymentMethod('cash');
-    setPaymentReference('');
-    setSubmitError(null);
   };
 
   return (
@@ -766,60 +761,6 @@ export function CreateBillScreen({ navigation }: Props) {
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
-
-      {/* Receipt Modal */}
-      <Modal
-        visible={Boolean(completedSale)}
-        transparent
-        animationType="fade"
-        onRequestClose={handleResetBill}
-      >
-        <View style={styles.modalBackdrop} testID="bill-receipt-modal">
-          {completedSale ? (
-            <View style={styles.modalCard}>
-              <Text style={styles.modalTitle}>Bill Created</Text>
-              <Text style={styles.modalSubtitle} testID="receipt-bill-no">
-                Bill #{completedSale.bill_no}
-              </Text>
-              <View style={styles.totalsBox}>
-                <View style={styles.totalRow}>
-                  <Text style={styles.totalLabel}>Total Paid</Text>
-                  <Text style={styles.grandTotalValue}>
-                    {formatMoney(Number(completedSale.total))}
-                  </Text>
-                </View>
-                <View style={styles.totalRow}>
-                  <Text style={styles.totalLabel}>Items</Text>
-                  <Text style={styles.totalValue}>
-                    {completedSale.items?.length ?? cartItems.length}
-                  </Text>
-                </View>
-              </View>
-              <View style={styles.modalActions}>
-                <Pressable
-                  testID="bill-done-button"
-                  style={styles.secondaryButton}
-                  onPress={() => {
-                    setCompletedSale(null);
-                    if (navigation.canGoBack()) {
-                      navigation.goBack();
-                    }
-                  }}
-                >
-                  <Text style={styles.secondaryButtonText}>Done</Text>
-                </Pressable>
-                <Pressable
-                  testID="bill-new-button"
-                  style={styles.primaryButton}
-                  onPress={handleResetBill}
-                >
-                  <Text style={styles.primaryButtonText}>New Bill</Text>
-                </Pressable>
-              </View>
-            </View>
-          ) : null}
-        </View>
-      </Modal>
     </SafeAreaView>
   );
 }
@@ -1116,32 +1057,5 @@ const styles = StyleSheet.create({
   },
   disabled: {
     opacity: 0.5,
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  modalCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 20,
-    gap: 14,
-  },
-  modalTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#166534',
-  },
-  modalSubtitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#475569',
-  },
-  modalActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 10,
   },
 });

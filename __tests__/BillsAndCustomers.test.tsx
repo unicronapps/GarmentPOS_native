@@ -1,8 +1,10 @@
 import React from 'react';
+import { Linking } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AuthProvider } from '../src/context/AuthContext';
 import { BillsScreen } from '../src/screens/BillsScreen';
+import { BillDetailsScreen } from '../src/screens/BillDetailsScreen';
 import { CustomersScreen } from '../src/screens/CustomersScreen';
 import { CustomerDetailsScreen } from '../src/screens/CustomerDetailsScreen';
 import { saveAuthSession } from '../src/storage/authStorage';
@@ -189,10 +191,11 @@ describe('BillsScreen and CustomersScreen', () => {
     });
   });
 
-  test('BillsScreen lists all bills, filters by search, and opens Bill Detail modal via GET /sales/:id', async () => {
+  test('BillsScreen lists all bills, filters by search, and navigates to BillDetails on tap', async () => {
+    const navigateSpy = jest.fn();
     const mockNav = {
       addListener: jest.fn(() => () => {}),
-      navigate: jest.fn(),
+      navigate: navigateSpy,
     };
 
     const mockRoute = {
@@ -228,15 +231,15 @@ describe('BillsScreen and CustomersScreen', () => {
         tree.root.findByProps({ testID: 'bills-total-amount' }).props.children,
       ).toBe('₹500');
 
-      // Tap bill to fetch details and open modal
+      // Tap bill -> navigate to BillDetails
       await ReactTestRenderer.act(async () => {
-        await tree.root
-          .findByProps({ testID: 'bill-row-sale-1' })
-          .props.onPress();
+        tree.root.findByProps({ testID: 'bill-row-sale-1' }).props.onPress();
       });
-      expect(
-        tree.root.findByProps({ testID: 'bill-detail-number' }).props.children,
-      ).toEqual(['Bill #', 102]);
+      expect(navigateSpy).toHaveBeenCalledWith('BillDetails', {
+        saleId: 'sale-1',
+        initialSale: salesFixture[0],
+        customer: customersFixture[0],
+      });
     } finally {
       await ReactTestRenderer.act(async () => {
         tree?.unmount();
@@ -375,6 +378,70 @@ describe('BillsScreen and CustomersScreen', () => {
       expect(
         tree.root.findByProps({ testID: 'customer-sale-row-sale-1' }),
       ).toBeTruthy();
+    } finally {
+      await ReactTestRenderer.act(async () => {
+        tree?.unmount();
+      });
+    }
+  }, 15000);
+
+  test('BillDetailsScreen renders full bill details and sends bill via WhatsApp button with icon', async () => {
+    const openUrlSpy = jest
+      .spyOn(Linking, 'openURL')
+      .mockResolvedValue(true as never);
+
+    const mockNav = {
+      addListener: jest.fn(() => () => {}),
+      canGoBack: jest.fn(() => true),
+      goBack: jest.fn(),
+      navigate: jest.fn(),
+      replace: jest.fn(),
+      dispatch: jest.fn(),
+    } as unknown as React.ComponentProps<
+      typeof BillDetailsScreen
+    >['navigation'];
+
+    const mockRoute = {
+      key: 'BillDetails-test',
+      name: 'BillDetails',
+      params: { saleId: 'sale-1' },
+    } as unknown as React.ComponentProps<typeof BillDetailsScreen>['route'];
+
+    let tree!: ReactTestRenderer.ReactTestRenderer;
+    try {
+      await ReactTestRenderer.act(async () => {
+        tree = ReactTestRenderer.create(
+          <AuthProvider>
+            <BillDetailsScreen navigation={mockNav} route={mockRoute} />
+          </AuthProvider>,
+        );
+      });
+
+      expect(
+        tree.root.findByProps({ testID: 'bill-detail-number' }).props.children,
+      ).toEqual(['Bill #', 102]);
+      expect(
+        tree.root.findByProps({ testID: 'bill-detail-customer' }).props
+          .children,
+      ).toBe('Ramesh Kumar (9876543210)');
+      expect(
+        tree.root.findByProps({ testID: 'bill-detail-total' }).props.children,
+      ).toBe('₹500');
+      expect(tree.root.findByProps({ testID: 'whatsapp-icon' })).toBeTruthy();
+
+      await ReactTestRenderer.act(async () => {
+        await tree.root
+          .findByProps({ testID: 'send-whatsapp-button' })
+          .props.onPress();
+      });
+
+      expect(openUrlSpy).toHaveBeenCalledTimes(1);
+      const url = openUrlSpy.mock.calls[0][0];
+      expect(url).toContain('whatsapp://send?phone=919876543210&text=');
+      const decoded = decodeURIComponent(url.split('text=')[1]);
+      expect(decoded).toContain('Bill #102');
+      expect(decoded).toContain('Ramesh Kumar (9876543210)');
+      expect(decoded).toContain('₹500');
     } finally {
       await ReactTestRenderer.act(async () => {
         tree?.unmount();

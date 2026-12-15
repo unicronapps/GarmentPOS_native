@@ -2,23 +2,27 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Modal,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
+import { RootStackParamList } from '../navigation/types';
 import { fetchCustomers } from '../services/customerService';
-import { fetchSaleById, fetchSales } from '../services/salesService';
+import { fetchSales } from '../services/salesService';
 import { CustomerRecord, SaleRecord } from '../types/billing';
 
 interface BillsScreenProps {
   navigation: {
     addListener: (event: 'focus', callback: () => void) => () => void;
-    navigate: (screen: 'CreateBill') => void;
+    navigate: <RouteName extends 'CreateBill' | 'BillDetails'>(
+      screen: RouteName,
+      ...args: RootStackParamList[RouteName] extends undefined
+        ? []
+        : [params: RootStackParamList[RouteName]]
+    ) => void;
   };
   route: {
     params?: {
@@ -59,9 +63,6 @@ export function BillsScreen({ navigation, route }: BillsScreenProps) {
   const [searchText, setSearchText] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  const [selectedSale, setSelectedSale] = useState<SaleRecord | null>(null);
-  const [loadingDetail, setLoadingDetail] = useState(false);
 
   const loadBills = useCallback(async () => {
     setLoading(true);
@@ -127,19 +128,15 @@ export function BillsScreen({ navigation, route }: BillsScreenProps) {
     [filteredSales],
   );
 
-  const handleOpenSale = async (sale: SaleRecord) => {
-    setSelectedSale(sale);
-    setLoadingDetail(true);
-    try {
-      const detailed = await fetchSaleById(sale.id, accessToken);
-      if (detailed) {
-        setSelectedSale(detailed);
-      }
-    } catch {
-      // Keep summary sale visible if detail fetch fails
-    } finally {
-      setLoadingDetail(false);
-    }
+  const handleOpenSale = (sale: SaleRecord) => {
+    const customer = sale.customer_id
+      ? customersById[sale.customer_id] ?? null
+      : null;
+    navigation.navigate('BillDetails', {
+      saleId: sale.id,
+      initialSale: sale,
+      customer,
+    });
   };
 
   return (
@@ -247,105 +244,6 @@ export function BillsScreen({ navigation, route }: BillsScreenProps) {
           }}
         />
       )}
-
-      <Modal
-        visible={Boolean(selectedSale)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSelectedSale(null)}
-      >
-        <View style={styles.modalBackdrop} testID="bill-detail-modal">
-          {selectedSale ? (
-            <View style={styles.modalCard}>
-              <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle} testID="bill-detail-number">
-                  Bill #{selectedSale.bill_no}
-                </Text>
-                <Text style={styles.billTotal}>
-                  {formatMoney(selectedSale.total)}
-                </Text>
-              </View>
-              <Text style={styles.metaText}>
-                {formatDate(selectedSale.created_at)}
-              </Text>
-
-              {loadingDetail ? (
-                <ActivityIndicator color="#1D4ED8" />
-              ) : (
-                <ScrollView style={styles.modalScroll}>
-                  <View style={styles.modalSection}>
-                    <Text style={styles.modalSectionTitle}>Items</Text>
-                    {(selectedSale.items ?? []).length === 0 ? (
-                      <Text style={styles.metaText}>
-                        No line item details available.
-                      </Text>
-                    ) : (
-                      (selectedSale.items ?? []).map(line => (
-                        <View key={line.id} style={styles.modalRow}>
-                          <Text style={styles.modalRowText}>
-                            Variant {line.variant_id.slice(0, 8)} × {line.qty}
-                          </Text>
-                          <Text style={styles.modalRowValue}>
-                            {formatMoney(line.line_total)}
-                          </Text>
-                        </View>
-                      ))
-                    )}
-                  </View>
-
-                  <View style={styles.modalSection}>
-                    <Text style={styles.modalSectionTitle}>Payments</Text>
-                    {(selectedSale.payments ?? []).length === 0 ? (
-                      <Text style={styles.metaText}>No payments recorded.</Text>
-                    ) : (
-                      (selectedSale.payments ?? []).map(payment => (
-                        <View key={payment.id} style={styles.modalRow}>
-                          <Text style={styles.modalRowText}>
-                            {payment.method.toUpperCase()}
-                            {payment.reference ? ` (${payment.reference})` : ''}
-                          </Text>
-                          <Text style={styles.modalRowValue}>
-                            {formatMoney(payment.amount)}
-                          </Text>
-                        </View>
-                      ))
-                    )}
-                  </View>
-
-                  <View style={styles.modalSection}>
-                    <View style={styles.modalRow}>
-                      <Text style={styles.metaText}>Subtotal</Text>
-                      <Text style={styles.modalRowValue}>
-                        {formatMoney(selectedSale.subtotal)}
-                      </Text>
-                    </View>
-                    <View style={styles.modalRow}>
-                      <Text style={styles.metaText}>Discount</Text>
-                      <Text style={styles.modalRowValue}>
-                        -{formatMoney(selectedSale.discount)}
-                      </Text>
-                    </View>
-                    <View style={styles.modalRow}>
-                      <Text style={styles.metaText}>Tax</Text>
-                      <Text style={styles.modalRowValue}>
-                        {formatMoney(selectedSale.tax)}
-                      </Text>
-                    </View>
-                  </View>
-                </ScrollView>
-              )}
-
-              <Pressable
-                testID="bill-detail-close"
-                style={styles.secondaryButton}
-                onPress={() => setSelectedSale(null)}
-              >
-                <Text style={styles.secondaryButtonText}>Close</Text>
-              </Pressable>
-            </View>
-          ) : null}
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -481,57 +379,5 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.85,
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  modalCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 20,
-    gap: 12,
-    maxHeight: '80%',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  modalScroll: {
-    maxHeight: 340,
-  },
-  modalSection: {
-    borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
-    paddingTop: 10,
-    marginTop: 8,
-    gap: 6,
-  },
-  modalSectionTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#334155',
-  },
-  modalRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  modalRowText: {
-    fontSize: 13,
-    color: '#0F172A',
-  },
-  modalRowValue: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#0F172A',
   },
 });

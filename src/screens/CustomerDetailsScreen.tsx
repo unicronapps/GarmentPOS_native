@@ -335,9 +335,10 @@ export function CustomerDetailsScreen({ navigation, route }: Props) {
                 testID={`customer-sale-row-${item.id}`}
                 style={styles.entryCard}
                 onPress={() =>
-                  navigation.navigate('CustomerBills', {
-                    customerId,
-                    customerName: displayName,
+                  navigation.navigate('BillDetails', {
+                    saleId: item.id,
+                    initialSale: item,
+                    customer,
                   })
                 }
               >

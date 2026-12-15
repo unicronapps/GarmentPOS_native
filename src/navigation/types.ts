@@ -1,4 +1,6 @@
 import { NavigatorScreenParams } from '@react-navigation/native';
+import { CustomerRecord, SaleRecord } from '../types/billing';
+import { VariantLabelInfo } from '../utils/whatsappBill';
 
 export type MainTabParamList = {
   Home: undefined;
@@ -20,6 +22,12 @@ export type RootStackParamList = {
     variantId?: string;
   };
   CreateBill: undefined;
+  BillDetails: {
+    saleId: string;
+    initialSale?: SaleRecord;
+    customer?: CustomerRecord | null;
+    variantLabels?: Record<string, VariantLabelInfo>;
+  };
   CustomerBills: { customerId: string; customerName?: string };
   CustomerDetails: { customerId: string; customerName?: string };
 };

@@ -62,6 +62,7 @@ function createMockNav() {
       canGoBack: jest.fn(() => true),
       goBack: jest.fn(),
       navigate: jest.fn(),
+      replace: jest.fn(),
       dispatch: jest.fn(),
     } as unknown as React.ComponentProps<typeof CreateBillScreen>['navigation'],
     route: {
@@ -284,9 +285,20 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
           .props.onPress();
       });
 
-      expect(
-        tree.root.findByProps({ testID: 'receipt-bill-no' }).props.children,
-      ).toEqual(['Bill #', 101]);
+      expect(navigation.replace).toHaveBeenCalledWith(
+        'BillDetails',
+        expect.objectContaining({
+          saleId: 'sale-created-1',
+          customer: existingCustomer,
+          variantLabels: {
+            [VARIANT_ID]: {
+              productName: "Men's Crew Neck T-Shirt",
+              colour: 'Black',
+              size: 'M',
+            },
+          },
+        }),
+      );
 
       const fetchMock = (globalThis as unknown as { fetch: jest.Mock }).fetch;
       const saleCall = fetchMock.mock.calls.find(
