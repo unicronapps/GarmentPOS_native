@@ -3,7 +3,7 @@ import { ProductFormErrors } from '../components/product/ProductFormFields';
 interface ValidationInput {
   name: string;
   sellingPrice: string;
-  costPrice: string;
+  mrp: string;
   gstRate: string;
   lowStockLevel?: string;
   validateLowStock?: boolean;
@@ -13,7 +13,7 @@ interface ValidationInput {
 export function validateProductFields({
   name,
   sellingPrice,
-  costPrice,
+  mrp,
   gstRate,
   lowStockLevel = '',
   validateLowStock = false,
@@ -35,11 +35,11 @@ export function validateProductFields({
     nextErrors.sellingPrice = 'Enter a valid selling price greater than 0.';
   }
 
-  const trimmedCost = costPrice.trim();
-  if (trimmedCost) {
-    const parsedCost = Number(trimmedCost);
-    if (!Number.isFinite(parsedCost) || parsedCost < 0) {
-      nextErrors.costPrice = 'Cost price must be 0 or greater.';
+  const trimmedMrp = mrp.trim();
+  if (trimmedMrp) {
+    const parsedMrp = Number(trimmedMrp);
+    if (!Number.isFinite(parsedMrp) || parsedMrp < 0) {
+      nextErrors.mrp = 'MRP must be 0 or greater.';
     }
   }
 
@@ -54,11 +54,7 @@ export function validateProductFields({
   if (validateLowStock) {
     const trimmedLow = lowStockLevel.trim();
     const parsedLow = Number(trimmedLow);
-    if (
-      !trimmedLow ||
-      !Number.isInteger(parsedLow) ||
-      parsedLow < 0
-    ) {
+    if (!trimmedLow || !Number.isInteger(parsedLow) || parsedLow < 0) {
       nextErrors.lowStockLevel =
         'Low-stock level must be a whole number (0 or greater).';
     }

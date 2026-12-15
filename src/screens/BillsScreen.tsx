@@ -19,8 +19,8 @@ interface BillsScreenProps {
     addListener: (event: 'focus', callback: () => void) => () => void;
     navigate: <RouteName extends 'CreateBill' | 'BillDetails'>(
       screen: RouteName,
-      ...args: RootStackParamList[RouteName] extends undefined
-        ? []
+      ...args: undefined extends RootStackParamList[RouteName]
+        ? [params?: RootStackParamList[RouteName]]
         : [params: RootStackParamList[RouteName]]
     ) => void;
   };

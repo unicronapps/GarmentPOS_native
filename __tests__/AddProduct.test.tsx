@@ -251,8 +251,8 @@ describe('AddProductScreen & product utilities', () => {
           .findByProps({ testID: 'product-name-input' })
           .props.onChangeText('  Linen Kurta  ');
         tree.root
-          .findByProps({ testID: 'product-cost-input' })
-          .props.onChangeText('600');
+          .findByProps({ testID: 'product-mrp-input' })
+          .props.onChangeText('1299');
         tree.root
           .findByProps({ testID: 'product-selling-input' })
           .props.onChangeText('999');
@@ -338,7 +338,7 @@ describe('AddProductScreen & product utilities', () => {
       expect(sentPayload.variants[0]).toMatchObject({
         colour: 'Black',
         size: 'S',
-        cost_price: 600,
+        mrp: 1299,
         selling_price: 999,
         low_stock_level: 3,
         opening_qty: 5,
@@ -346,7 +346,7 @@ describe('AddProductScreen & product utilities', () => {
       expect(sentPayload.variants[1]).toMatchObject({
         colour: 'Black',
         size: 'M',
-        cost_price: 600,
+        mrp: 1299,
         selling_price: 999,
         low_stock_level: 3,
         opening_qty: 0,

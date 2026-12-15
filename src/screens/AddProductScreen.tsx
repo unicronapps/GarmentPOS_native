@@ -62,7 +62,7 @@ export function AddProductScreen({ navigation }: Props) {
   const [brand, setBrand] = useState('');
   const [hsnCode, setHsnCode] = useState('');
   const [gstRate, setGstRate] = useState('');
-  const [costPrice, setCostPrice] = useState('');
+  const [mrp, setMrp] = useState('');
   const [sellingPrice, setSellingPrice] = useState('');
   const [lowStockLevel, setLowStockLevel] = useState(DEFAULT_LOW_STOCK_LEVEL);
 
@@ -113,7 +113,7 @@ export function AddProductScreen({ navigation }: Props) {
       brand.trim() ||
       hsnCode.trim() ||
       gstRate.trim() ||
-      costPrice.trim() ||
+      mrp.trim() ||
       sellingPrice.trim() ||
       (lowStockLevel.trim() &&
         lowStockLevel.trim() !== DEFAULT_LOW_STOCK_LEVEL) ||
@@ -128,7 +128,7 @@ export function AddProductScreen({ navigation }: Props) {
       cell =>
         cell.disabled ||
         parseNonNegativeInt(cell.quantityText) > 0 ||
-        cell.costPriceOverride.trim().length > 0 ||
+        cell.mrpOverride.trim().length > 0 ||
         cell.sellingPriceOverride.trim().length > 0,
     );
   }, [
@@ -137,7 +137,7 @@ export function AddProductScreen({ navigation }: Props) {
     brand,
     hsnCode,
     gstRate,
-    costPrice,
+    mrp,
     sellingPrice,
     lowStockLevel,
     selectedSizes,
@@ -181,7 +181,7 @@ export function AddProductScreen({ navigation }: Props) {
     const validationErrors = validateProductFields({
       name,
       sellingPrice,
-      costPrice,
+      mrp,
       gstRate,
       lowStockLevel,
       validateLowStock: true,
@@ -201,9 +201,7 @@ export function AddProductScreen({ navigation }: Props) {
       const productId = productIdRef.current;
       const trimmedName = name.trim();
       const defaultSellingNum = Number(sellingPrice.trim());
-      const defaultCostNum = costPrice.trim()
-        ? Number(costPrice.trim())
-        : null;
+      const defaultMrpNum = mrp.trim() ? Number(mrp.trim()) : null;
       const gstNum = gstRate.trim() ? Number(gstRate.trim()) : null;
 
       const productImages: ProductImageRecord[] = [];
@@ -234,9 +232,9 @@ export function AddProductScreen({ navigation }: Props) {
 
           const qty = parseNonNegativeInt(cell.quantityText);
           qtyByBarcode.set(cell.barcode, qty);
-          const resolvedCost = cell.costPriceOverride.trim()
-            ? Number(cell.costPriceOverride.trim())
-            : defaultCostNum;
+          const resolvedMrp = cell.mrpOverride.trim()
+            ? Number(cell.mrpOverride.trim())
+            : defaultMrpNum;
           const resolvedSelling = cell.sellingPriceOverride.trim()
             ? Number(cell.sellingPriceOverride.trim())
             : defaultSellingNum;
@@ -248,7 +246,7 @@ export function AddProductScreen({ navigation }: Props) {
             size,
             colour,
             barcode: cell.barcode,
-            cost_price: resolvedCost,
+            mrp: resolvedMrp,
             selling_price: resolvedSelling,
             is_active: true,
           });
@@ -275,7 +273,7 @@ export function AddProductScreen({ navigation }: Props) {
           brand: brand.trim() || null,
           hsn_code: hsnCode.trim() || null,
           gst_rate: gstNum,
-          cost_price: defaultCostNum,
+          mrp: defaultMrpNum,
           selling_price: defaultSellingNum,
           created_at: now,
         },
@@ -362,7 +360,7 @@ export function AddProductScreen({ navigation }: Props) {
             brand={brand}
             hsnCode={hsnCode}
             gstRate={gstRate}
-            costPrice={costPrice}
+            mrp={mrp}
             sellingPrice={sellingPrice}
             lowStockLevel={lowStockLevel}
             showLowStockLevel
@@ -383,10 +381,10 @@ export function AddProductScreen({ navigation }: Props) {
                 setErrors(prev => ({ ...prev, gstRate: undefined }));
               }
             }}
-            onChangeCostPrice={text => {
-              setCostPrice(text);
-              if (errors.costPrice) {
-                setErrors(prev => ({ ...prev, costPrice: undefined }));
+            onChangeMrp={text => {
+              setMrp(text);
+              if (errors.mrp) {
+                setErrors(prev => ({ ...prev, mrp: undefined }));
               }
             }}
             onChangeSellingPrice={text => {
@@ -515,9 +513,9 @@ export function AddProductScreen({ navigation }: Props) {
         colour={activeCellTarget?.colour ?? ''}
         size={activeCellTarget?.size ?? ''}
         disabled={activeCell?.disabled ?? false}
-        costPriceOverride={activeCell?.costPriceOverride ?? ''}
+        mrpOverride={activeCell?.mrpOverride ?? ''}
         sellingPriceOverride={activeCell?.sellingPriceOverride ?? ''}
-        defaultCostPrice={costPrice}
+        defaultMrp={mrp}
         defaultSellingPrice={sellingPrice}
         onClose={() => setActiveCellTarget(null)}
         onSave={updates => {

@@ -14,12 +14,17 @@ import { WhatsAppIcon } from '../components/common/WhatsAppIcon';
 import { useAuth } from '../context/AuthContext';
 import { RootStackParamList } from '../navigation/types';
 import { fetchCustomerById } from '../services/customerService';
+import { fetchReturns } from '../services/returnsService';
 import { fetchSaleById, loadStoreBarcodeIndex } from '../services/salesService';
-import { CustomerRecord, SaleRecord } from '../types/billing';
+import { CustomerRecord, ReturnRecord, SaleRecord } from '../types/billing';
 import {
   sendBillViaWhatsApp,
   VariantLabelInfo,
 } from '../utils/whatsappBill';
+import {
+  resolveReturnAmount,
+  resolveReturnMethod,
+} from '../utils/returnDisplay';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BillDetails'>;
 
@@ -69,9 +74,11 @@ export function BillDetailsScreen({ navigation, route }: Props) {
   const [loading, setLoading] = useState(!initialSale);
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
+  const [pastReturns, setPastReturns] = useState<ReturnRecord[]>([]);
   const [isSendingWhatsApp, setIsSendingWhatsApp] = useState(false);
 
   const requestSeqRef = useRef(0);
+  const hasFocusedOnceRef = useRef(false);
 
   const loadBillDetails = useCallback(async () => {
     requestSeqRef.current += 1;
@@ -98,6 +105,14 @@ export function BillDetailsScreen({ navigation, route }: Props) {
       }
 
       setSale(fetchedSale);
+
+      fetchReturns({ storeId: tenant?.storeId, saleId }, accessToken)
+        .then(returnsList => {
+          if (requestSeqRef.current === seq) {
+            setPastReturns(returnsList);
+          }
+        })
+        .catch(() => {});
 
       if (fetchedSale.customer_id && !initialCustomer) {
         fetchCustomerById(fetchedSale.customer_id, accessToken)
@@ -158,6 +173,19 @@ export function BillDetailsScreen({ navigation, route }: Props) {
     }
     loadBillDetails();
   }, [isRestoring, loadBillDetails]);
+
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('focus', () => {
+      if (!hasFocusedOnceRef.current) {
+        hasFocusedOnceRef.current = true;
+        return;
+      }
+      if (!isRestoring) {
+        loadBillDetails();
+      }
+    });
+    return unsubscribe;
+  }, [navigation, isRestoring, loadBillDetails]);
 
   const customerSummary = useMemo(() => {
     if (customer) {
@@ -340,7 +368,43 @@ export function BillDetailsScreen({ navigation, route }: Props) {
           ) : null}
         </View>
 
-        {/* WhatsApp & New Bill Actions */}
+        {/* Past Returns */}
+        {pastReturns.length > 0 ? (
+          <View style={styles.card} testID="bill-returns-card">
+            <Text style={styles.sectionTitle}>
+              Returns ({pastReturns.length})
+            </Text>
+            <View style={styles.listGroup}>
+              {pastReturns.map(ret => {
+                const resolvedMethod = resolveReturnMethod(ret);
+                const resolvedAmount = resolveReturnAmount(ret);
+
+                return (
+                  <View key={ret.id} style={styles.returnRow}>
+                    <View style={styles.flex}>
+                      <Text style={styles.lineItemTitle}>
+                        {resolvedMethod === 'points'
+                          ? 'Refunded to Loyalty Points'
+                          : 'Cash Refund'}
+                      </Text>
+                      <Text style={styles.metaText}>
+                        {ret.reason || 'Returned items'} •{' '}
+                        {formatDate(ret.created_at)}
+                      </Text>
+                    </View>
+                    <Text style={styles.returnAmountText}>
+                      {resolvedMethod === 'points'
+                        ? `+${resolvedAmount} pts`
+                        : formatMoney(resolvedAmount)}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
+
+        {/* WhatsApp, Return/Exchange & New Bill Actions */}
         <Pressable
           testID="send-whatsapp-button"
           disabled={isSendingWhatsApp}
@@ -355,6 +419,28 @@ export function BillDetailsScreen({ navigation, route }: Props) {
           <Text style={styles.whatsappButtonText}>
             {isSendingWhatsApp ? 'Opening WhatsApp...' : 'Send on WhatsApp'}
           </Text>
+        </Pressable>
+
+        <Pressable
+          testID="bill-return-button"
+          style={({ pressed }) => [
+            styles.returnButton,
+            pressed && styles.pressed,
+          ]}
+          onPress={() => {
+            const serializableLabels: Record<string, VariantLabelInfo> = {};
+            variantMap.forEach((info, variantId) => {
+              serializableLabels[variantId] = info;
+            });
+            navigation.navigate('ReturnItems', {
+              saleId: sale.id,
+              initialSale: sale,
+              customer,
+              variantLabels: serializableLabels,
+            });
+          }}
+        >
+          <Text style={styles.returnButtonText}>Return / Exchange Items</Text>
         </Pressable>
 
         <Pressable
@@ -543,6 +629,35 @@ const styles = StyleSheet.create({
     color: '#1D4ED8',
     fontSize: 15,
     fontWeight: '700',
+  },
+  returnButton: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FDE68A',
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingVertical: 13,
+    alignItems: 'center',
+  },
+  returnButtonText: {
+    color: '#92400E',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  returnRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#FFFBEB',
+    borderRadius: 10,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+  },
+  returnAmountText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#92400E',
   },
   centeredBox: {
     flex: 1,

@@ -58,7 +58,7 @@ function buildServerProductFixture(): CreateProductApiResponse {
         colour: 'Navy',
         size: 'S',
         barcode: '232100001001',
-        cost_price: '750.00',
+        mrp: '1499.00',
         selling_price: '1299.00',
         stock_qty: 2,
         low_stock_level: 3,
@@ -71,7 +71,7 @@ function buildServerProductFixture(): CreateProductApiResponse {
         colour: 'Navy',
         size: 'M',
         barcode: '232100001002',
-        cost_price: '750.00',
+        mrp: '1499.00',
         selling_price: '1299.00',
         stock_qty: 10,
         low_stock_level: 3,
@@ -84,7 +84,7 @@ function buildServerProductFixture(): CreateProductApiResponse {
         colour: 'White',
         size: 'S',
         barcode: '232100001005',
-        cost_price: '750.00',
+        mrp: '1499.00',
         selling_price: '1299.00',
         stock_qty: 0,
         low_stock_level: 3,
@@ -97,7 +97,7 @@ function buildServerProductFixture(): CreateProductApiResponse {
         colour: 'White',
         size: 'XL',
         barcode: '232100001008',
-        cost_price: '750.00',
+        mrp: '1499.00',
         selling_price: '1299.00',
         stock_qty: 4,
         low_stock_level: 3,
@@ -110,7 +110,7 @@ function buildServerProductFixture(): CreateProductApiResponse {
         colour: 'Olive',
         size: 'S',
         barcode: '232100001009',
-        cost_price: '750.00',
+        mrp: '1499.00',
         selling_price: '1299.00',
         stock_qty: 6,
         low_stock_level: 3,
@@ -216,7 +216,7 @@ describe('ProductDetailsScreen, EditProductScreen, and change detection (real AP
               size: v.size,
               colour: v.colour,
               barcode: v.barcode,
-              cost_price: v.cost_price,
+              mrp: v.mrp ?? null,
               selling_price: v.selling_price,
               low_stock_level: v.low_stock_level,
               stock_qty: 0,
@@ -256,9 +256,9 @@ describe('ProductDetailsScreen, EditProductScreen, and change detection (real AP
         barcode: v.barcode,
         quantityText: String(v.stock_qty),
         disabled: !v.is_active,
-        costPriceOverride:
-          v.cost_price !== detail.product.cost_price && v.cost_price !== null
-            ? String(v.cost_price)
+        mrpOverride:
+          v.mrp !== detail.product.mrp && v.mrp !== null
+            ? String(v.mrp)
             : '',
         sellingPriceOverride:
           v.selling_price !== detail.product.selling_price
@@ -280,7 +280,7 @@ describe('ProductDetailsScreen, EditProductScreen, and change detection (real AP
       brand: detail.product.brand ?? '',
       hsnCode: detail.product.hsn_code ?? '',
       gstRate: String(detail.product.gst_rate ?? ''),
-      costPrice: String(detail.product.cost_price ?? ''),
+      mrp: String(detail.product.mrp ?? ''),
       sellingPrice: String(detail.product.selling_price),
       lowStockLevel: String(detail.product.low_stock_level),
       effectiveColours: ['Navy', 'White', 'Olive'],
@@ -312,7 +312,7 @@ describe('ProductDetailsScreen, EditProductScreen, and change detection (real AP
         barcode: '232100009999',
         quantityText: '4',
         disabled: false,
-        costPriceOverride: '',
+        mrpOverride: '',
         sellingPriceOverride: '',
         isExisting: false,
       },
@@ -347,7 +347,7 @@ describe('ProductDetailsScreen, EditProductScreen, and change detection (real AP
     ).toBeUndefined();
   });
 
-  test('ProductDetailsScreen handles error + Retry, hidden cost price, stock badges, missing cell, and printLabel', async () => {
+  test('ProductDetailsScreen handles error + Retry, MRP display, stock badges, missing cell, and printLabel', async () => {
     const printSpy = jest.spyOn(labelPrinterService, 'printLabels');
     jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 
@@ -386,16 +386,8 @@ describe('ProductDetailsScreen, EditProductScreen, and change detection (real AP
       ).toBe('Classic Linen Mandarin Shirt');
 
       expect(
-        tree.root.findByProps({ testID: 'detail-cost-price' }).props.children,
-      ).toBe('••••');
-      await ReactTestRenderer.act(async () => {
-        tree.root
-          .findByProps({ testID: 'toggle-cost-price-button' })
-          .props.onPress();
-      });
-      expect(
-        tree.root.findByProps({ testID: 'detail-cost-price' }).props.children,
-      ).toBe('₹750');
+        tree.root.findByProps({ testID: 'detail-mrp' }).props.children,
+      ).toBe('₹1499');
 
       expect(
         tree.root.findByProps({ testID: 'detail-cell-missing-Olive-XL' }),

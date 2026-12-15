@@ -29,7 +29,7 @@ function createNewCellState(
     barcode: generateStoreBarcode(storeId, variantId, knownBarcodes),
     quantityText: '0',
     disabled,
-    costPriceOverride: '',
+    mrpOverride: '',
     sellingPriceOverride: '',
     isExisting: false,
   };
@@ -181,9 +181,8 @@ export function useVariantGrid({
       const nextCells: Record<string, VariantCellState> = {};
       for (const variant of detail.variants) {
         const key = getVariantCellKey(variant.colour, variant.size);
-        const hasCostOverride =
-          variant.cost_price !== detail.product.cost_price &&
-          variant.cost_price !== null;
+        const hasMrpOverride =
+          variant.mrp !== detail.product.mrp && variant.mrp !== null;
         const hasSellingOverride =
           variant.selling_price !== detail.product.selling_price;
 
@@ -193,9 +192,7 @@ export function useVariantGrid({
           barcode: variant.barcode,
           quantityText: String(variant.stock_qty),
           disabled: !variant.is_active,
-          costPriceOverride: hasCostOverride
-            ? String(variant.cost_price)
-            : '',
+          mrpOverride: hasMrpOverride ? String(variant.mrp) : '',
           sellingPriceOverride: hasSellingOverride
             ? String(variant.selling_price)
             : '',
@@ -380,7 +377,7 @@ export function useVariantGrid({
       size: string,
       updates: {
         disabled: boolean;
-        costPriceOverride: string;
+        mrpOverride: string;
         sellingPriceOverride: string;
       },
     ) => {
@@ -393,7 +390,7 @@ export function useVariantGrid({
           [key]: {
             ...current,
             disabled: updates.disabled,
-            costPriceOverride: updates.costPriceOverride,
+            mrpOverride: updates.mrpOverride,
             sellingPriceOverride: updates.sellingPriceOverride,
           },
         };

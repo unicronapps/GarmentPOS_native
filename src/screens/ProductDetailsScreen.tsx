@@ -62,8 +62,6 @@ export function ProductDetailsScreen({ navigation, route }: Props) {
   const { product, loading, error, notFound, refetch } = useProduct(productId);
 
   const [selectedColour, setSelectedColour] = useState<string>('');
-  const [showCostPrice, setShowCostPrice] = useState(false);
-  const [showModalCostPrice, setShowModalCostPrice] = useState(false);
   const [selectedVariant, setSelectedVariant] =
     useState<ProductVariantDetail | null>(null);
   const [isPrinting, setIsPrinting] = useState(false);
@@ -402,23 +400,10 @@ export function ProductDetailsScreen({ navigation, route }: Props) {
             </View>
 
             <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Cost Price</Text>
-              <View style={styles.costPriceGroup}>
-                <Text style={styles.infoValue} testID="detail-cost-price">
-                  {showCostPrice
-                    ? formatCurrency(product.product.cost_price)
-                    : '••••'}
-                </Text>
-                <Pressable
-                  testID="toggle-cost-price-button"
-                  style={styles.showButton}
-                  onPress={() => setShowCostPrice(prev => !prev)}
-                >
-                  <Text style={styles.showButtonText}>
-                    {showCostPrice ? 'Hide' : 'Show'}
-                  </Text>
-                </Pressable>
-              </View>
+              <Text style={styles.infoLabel}>MRP</Text>
+              <Text style={styles.infoValue} testID="detail-mrp">
+                {formatCurrency(product.product.mrp)}
+              </Text>
             </View>
 
             <View style={styles.infoRow}>
@@ -555,7 +540,6 @@ export function ProductDetailsScreen({ navigation, route }: Props) {
                           testID={`detail-cell-${colour}-${size}`}
                           style={[styles.stockCell, cellStyle]}
                           onPress={() => {
-                            setShowModalCostPrice(false);
                             setSelectedVariant(variant);
                           }}
                         >
@@ -652,23 +636,10 @@ export function ProductDetailsScreen({ navigation, route }: Props) {
                   </Text>
                 </View>
                 <View style={styles.infoRow}>
-                  <Text style={styles.infoLabel}>Cost Price</Text>
-                  <View style={styles.costPriceGroup}>
-                    <Text style={styles.infoValue} testID="modal-variant-cost">
-                      {showModalCostPrice
-                        ? formatCurrency(selectedVariant.cost_price)
-                        : '••••'}
-                    </Text>
-                    <Pressable
-                      testID="modal-toggle-cost-button"
-                      style={styles.showButton}
-                      onPress={() => setShowModalCostPrice(prev => !prev)}
-                    >
-                      <Text style={styles.showButtonText}>
-                        {showModalCostPrice ? 'Hide' : 'Show'}
-                      </Text>
-                    </Pressable>
-                  </View>
+                  <Text style={styles.infoLabel}>MRP</Text>
+                  <Text style={styles.infoValue} testID="modal-variant-mrp">
+                    {formatCurrency(selectedVariant.mrp)}
+                  </Text>
                 </View>
               </View>
 
@@ -883,24 +854,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#0F172A',
     fontWeight: '600',
-  },
-  costPriceGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  showButton: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
-    borderWidth: 1,
-    borderRadius: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  showButtonText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#1D4ED8',
   },
   stockHeaderRow: {
     flexDirection: 'row',

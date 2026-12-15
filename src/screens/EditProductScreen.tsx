@@ -54,7 +54,7 @@ export function EditProductScreen({ navigation, route }: Props) {
   const [brand, setBrand] = useState('');
   const [hsnCode, setHsnCode] = useState('');
   const [gstRate, setGstRate] = useState('');
-  const [costPrice, setCostPrice] = useState('');
+  const [mrp, setMrp] = useState('');
   const [sellingPrice, setSellingPrice] = useState('');
   const [lowStockLevel, setLowStockLevel] = useState('2');
 
@@ -107,10 +107,8 @@ export function EditProductScreen({ navigation, route }: Props) {
     setGstRate(
       product.product.gst_rate !== null ? String(product.product.gst_rate) : '',
     );
-    setCostPrice(
-      product.product.cost_price !== null
-        ? String(product.product.cost_price)
-        : '',
+    setMrp(
+      product.product.mrp !== null ? String(product.product.mrp) : '',
     );
     setSellingPrice(String(product.product.selling_price));
     setLowStockLevel(String(product.product.low_stock_level));
@@ -133,7 +131,7 @@ export function EditProductScreen({ navigation, route }: Props) {
       brand,
       hsnCode,
       gstRate,
-      costPrice,
+      mrp,
       sellingPrice,
       lowStockLevel,
       effectiveColours,
@@ -149,7 +147,7 @@ export function EditProductScreen({ navigation, route }: Props) {
     brand,
     hsnCode,
     gstRate,
-    costPrice,
+    mrp,
     sellingPrice,
     lowStockLevel,
     effectiveColours,
@@ -276,7 +274,7 @@ export function EditProductScreen({ navigation, route }: Props) {
     const cell = cells[getVariantCellKey(colour, size)];
     updateCellMore(colour, size, {
       disabled: false,
-      costPriceOverride: cell?.costPriceOverride ?? '',
+      mrpOverride: cell?.mrpOverride ?? '',
       sellingPriceOverride: cell?.sellingPriceOverride ?? '',
     });
   };
@@ -289,7 +287,7 @@ export function EditProductScreen({ navigation, route }: Props) {
     const validationErrors = validateProductFields({
       name,
       sellingPrice,
-      costPrice,
+      mrp,
       gstRate,
       lowStockLevel,
       validateLowStock: true,
@@ -392,7 +390,7 @@ export function EditProductScreen({ navigation, route }: Props) {
             brand={brand}
             hsnCode={hsnCode}
             gstRate={gstRate}
-            costPrice={costPrice}
+            mrp={mrp}
             sellingPrice={sellingPrice}
             lowStockLevel={lowStockLevel}
             showLowStockLevel
@@ -413,10 +411,10 @@ export function EditProductScreen({ navigation, route }: Props) {
                 setErrors(prev => ({ ...prev, gstRate: undefined }));
               }
             }}
-            onChangeCostPrice={text => {
-              setCostPrice(text);
-              if (errors.costPrice) {
-                setErrors(prev => ({ ...prev, costPrice: undefined }));
+            onChangeMrp={text => {
+              setMrp(text);
+              if (errors.mrp) {
+                setErrors(prev => ({ ...prev, mrp: undefined }));
               }
             }}
             onChangeSellingPrice={text => {
@@ -557,9 +555,9 @@ export function EditProductScreen({ navigation, route }: Props) {
         isExisting={activeCell?.isExisting ?? false}
         existingStockQty={activeCell?.existingStockQty ?? 0}
         disabled={activeCell?.disabled ?? false}
-        costPriceOverride={activeCell?.costPriceOverride ?? ''}
+        mrpOverride={activeCell?.mrpOverride ?? ''}
         sellingPriceOverride={activeCell?.sellingPriceOverride ?? ''}
-        defaultCostPrice={costPrice}
+        defaultMrp={mrp}
         defaultSellingPrice={sellingPrice}
         onClose={() => setActiveCellTarget(null)}
         onSave={updates => {

@@ -98,3 +98,44 @@ export interface BillCartItem {
   stockQty: number;
   qty: number;
 }
+
+export type ReturnRefundMethod = 'cash' | 'points';
+
+export interface CreateReturnItemPayload {
+  sale_item_id: string;
+  qty: number;
+  refund_amount: number;
+}
+
+export interface CreateReturnRequest {
+  store_id: string;
+  staff_id: string;
+  sale_id: string;
+  reason?: string | null;
+  refund_method: ReturnRefundMethod;
+  items: CreateReturnItemPayload[];
+}
+
+export interface ReturnItemRecord {
+  id: string;
+  store_id: string;
+  return_id: string;
+  sale_item_id: string;
+  qty: number;
+  refund_amount: number | string;
+}
+
+export interface ReturnRecord {
+  id: string;
+  store_id: string;
+  sale_id: string;
+  exchange_sale_id: string | null;
+  staff_id: string;
+  reason: string | null;
+  created_at: string;
+  items: ReturnItemRecord[];
+  refund_method?: ReturnRefundMethod;
+  refund_amount?: number | string;
+  payment?: SalePaymentRecord | null;
+  payments?: SalePaymentRecord[];
+}

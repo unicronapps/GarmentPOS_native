@@ -3,8 +3,8 @@ import {
   resolveApiStoreId,
   STATIC_STAFF_ID,
 } from '../config/api';
-import { buildApiHeaders, extractApiErrorMessage } from './apiHelpers';
 import {
+  ApiVariantByBarcodeResponse,
   CreateProductApiRequest,
   CreateProductApiResponse,
   FetchProductResponse,
@@ -20,6 +20,7 @@ import {
   UpdateProductRequest,
   UpdateProductResponse,
 } from '../types/product';
+import { buildApiHeaders, extractApiErrorMessage } from './apiHelpers';
 
 export interface SaveProductOptions {
   accessToken?: string | null;
@@ -48,14 +49,17 @@ export function mapApiProductToDetail(
     size: v.size,
     colour: v.colour,
     barcode: v.barcode,
-    cost_price: Number(v.cost_price ?? 0),
+    mrp:
+      v.mrp !== undefined && v.mrp !== null && Number.isFinite(Number(v.mrp))
+        ? Number(v.mrp)
+        : null,
     selling_price: Number(v.selling_price ?? 0),
     stock_qty: Number(v.stock_qty ?? 0),
     low_stock_level: Number(v.low_stock_level ?? 3),
     is_active: v.is_active ?? true,
   }));
 
-  const defaultCost = variants.length > 0 ? variants[0].cost_price : null;
+  const defaultMrp = variants.length > 0 ? variants[0].mrp : null;
   const defaultSelling = variants.length > 0 ? variants[0].selling_price : 0;
   const defaultLowStock = variants.length > 0 ? variants[0].low_stock_level : 3;
 
@@ -80,7 +84,7 @@ export function mapApiProductToDetail(
         apiData.gst_rate !== undefined && apiData.gst_rate !== null
           ? Number(apiData.gst_rate)
           : 0,
-      cost_price: defaultCost,
+      mrp: defaultMrp,
       selling_price: defaultSelling,
       low_stock_level: defaultLowStock,
       is_active: apiData.is_active ?? true,
@@ -167,6 +171,32 @@ export async function fetchProduct(
   return mapApiProductToDetail(data);
 }
 
+export async function fetchVariantByBarcode(
+  barcode: string,
+  storeId?: string | null,
+  accessToken?: string | null,
+): Promise<ApiVariantByBarcodeResponse | null> {
+  const apiStoreId = resolveApiStoreId(storeId);
+  const query = `store_id=${encodeURIComponent(apiStoreId)}&barcode=${encodeURIComponent(barcode.trim())}`;
+  const response = await fetch(
+    `${API_BASE_URL}/products/variants/by-barcode?${query}`,
+    {
+      method: 'GET',
+      headers: buildApiHeaders(accessToken, false),
+    },
+  );
+
+  if (response.status === 404) {
+    return null;
+  }
+
+  if (!response.ok) {
+    throw new Error(await extractApiErrorMessage(response));
+  }
+
+  return (await response.json()) as ApiVariantByBarcodeResponse;
+}
+
 export async function saveProduct(
   request: SaveProductRequest,
   options?: SaveProductOptions,
@@ -203,8 +233,10 @@ export async function saveProduct(
       size: variant.size,
       colour: variant.colour,
       barcode: variant.barcode,
-      cost_price: variant.cost_price ?? 0,
       selling_price: variant.selling_price,
+      ...(variant.mrp !== null && variant.mrp !== undefined
+        ? { mrp: variant.mrp }
+        : {}),
       low_stock_level: resolvedLowStockLevel,
       opening_qty: stockQtyByVariantId.get(variant.id) ?? 0,
     })),
@@ -236,7 +268,10 @@ export async function saveProduct(
           size: v.size,
           colour: v.colour,
           barcode: v.barcode,
-          cost_price: Number(v.cost_price),
+          mrp:
+            v.mrp !== undefined && v.mrp !== null && Number.isFinite(Number(v.mrp))
+              ? Number(v.mrp)
+              : null,
           selling_price: Number(v.selling_price),
           is_active: v.is_active ?? true,
         }))

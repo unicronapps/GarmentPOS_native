@@ -3,7 +3,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 export interface ProductFormErrors {
   name?: string;
-  costPrice?: string;
+  mrp?: string;
   sellingPrice?: string;
   gstRate?: string;
   lowStockLevel?: string;
@@ -17,7 +17,7 @@ interface ProductFormFieldsProps {
   brand: string;
   hsnCode: string;
   gstRate: string;
-  costPrice: string;
+  mrp: string;
   sellingPrice: string;
   lowStockLevel?: string;
   showLowStockLevel?: boolean;
@@ -28,7 +28,7 @@ interface ProductFormFieldsProps {
   onChangeBrand: (value: string) => void;
   onChangeHsnCode: (value: string) => void;
   onChangeGstRate: (value: string) => void;
-  onChangeCostPrice: (value: string) => void;
+  onChangeMrp: (value: string) => void;
   onChangeSellingPrice: (value: string) => void;
   onChangeLowStockLevel?: (value: string) => void;
 }
@@ -39,9 +39,9 @@ export function ProductFormFields({
   brand,
   hsnCode,
   gstRate,
-  costPrice,
+  mrp,
   sellingPrice,
-  lowStockLevel = '2',
+  lowStockLevel = '3',
   showLowStockLevel = false,
   errors,
   disabled = false,
@@ -50,7 +50,7 @@ export function ProductFormFields({
   onChangeBrand,
   onChangeHsnCode,
   onChangeGstRate,
-  onChangeCostPrice,
+  onChangeMrp,
   onChangeSellingPrice,
   onChangeLowStockLevel,
 }: ProductFormFieldsProps) {
@@ -143,23 +143,20 @@ export function ProductFormFields({
         <Text style={styles.sectionTitle}>Default Pricing</Text>
         <View style={styles.twoColRow}>
           <View style={[styles.fieldGroup, styles.flex]}>
-            <Text style={styles.label}>Cost Price</Text>
+            <Text style={styles.label}>MRP</Text>
             <TextInput
-              testID="product-cost-input"
-              style={[
-                styles.input,
-                errors.costPrice ? styles.inputError : null,
-              ]}
-              value={costPrice}
-              onChangeText={onChangeCostPrice}
+              testID="product-mrp-input"
+              style={[styles.input, errors.mrp ? styles.inputError : null]}
+              value={mrp}
+              onChangeText={onChangeMrp}
               placeholder="0.00"
               placeholderTextColor="#94A3B8"
               keyboardType="decimal-pad"
               editable={!disabled}
             />
-            {errors.costPrice ? (
-              <Text testID="error-cost-price" style={styles.errorText}>
-                {errors.costPrice}
+            {errors.mrp ? (
+              <Text testID="error-mrp" style={styles.errorText}>
+                {errors.mrp}
               </Text>
             ) : null}
           </View>

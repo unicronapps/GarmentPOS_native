@@ -160,7 +160,7 @@ export function VariantGrid({
                   const isCellDisabled = cell?.disabled ?? false;
                   const isExistingCell = Boolean(cell?.isExisting);
                   const hasOverride = Boolean(
-                    cell?.sellingPriceOverride || cell?.costPriceOverride,
+                    cell?.sellingPriceOverride || cell?.mrpOverride,
                   );
 
                   return (

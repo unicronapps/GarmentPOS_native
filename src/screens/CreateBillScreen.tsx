@@ -40,9 +40,12 @@ function formatMoney(amount: number): string {
   return `₹${amount.toFixed(amount % 1 === 0 ? 0 : 2)}`;
 }
 
-export function CreateBillScreen({ navigation }: Props) {
+export function CreateBillScreen({ navigation, route }: Props) {
   const { tenant, accessToken } = useAuth();
   const storeId = tenant?.storeId ?? STATIC_STORE_ID;
+  const initialCustomer = route.params?.initialCustomer ?? null;
+  const initialPointsToRedeem = route.params?.initialPointsToRedeem;
+  const exchangeFromBillNo = route.params?.exchangeFromBillNo;
 
   const barcodeIndexRef = useRef<Map<string, Omit<BillCartItem, 'qty'>>>(
     new Map(),
@@ -56,19 +59,27 @@ export function CreateBillScreen({ navigation }: Props) {
 
   const [cartItems, setCartItems] = useState<BillCartItem[]>([]);
 
-  const [customerPhone, setCustomerPhone] = useState('');
-  const [customerNameInput, setCustomerNameInput] = useState('');
+  const [customerPhone, setCustomerPhone] = useState(
+    initialCustomer?.phone ?? '',
+  );
+  const [customerNameInput, setCustomerNameInput] = useState(
+    initialCustomer?.name ?? '',
+  );
   const [customerStatus, setCustomerStatus] = useState<
     'idle' | 'found' | 'new'
-  >('idle');
+  >(initialCustomer ? 'found' : 'idle');
   const [selectedCustomer, setSelectedCustomer] =
-    useState<CustomerRecord | null>(null);
+    useState<CustomerRecord | null>(initialCustomer);
   const [customerError, setCustomerError] = useState<string | null>(null);
   const [isLookingUpCustomer, setIsLookingUpCustomer] = useState(false);
   const [isCreatingCustomer, setIsCreatingCustomer] = useState(false);
 
   const [discountText, setDiscountText] = useState('');
-  const [pointsText, setPointsText] = useState('');
+  const [pointsText, setPointsText] = useState(
+    initialPointsToRedeem && initialPointsToRedeem > 0
+      ? String(initialPointsToRedeem)
+      : '',
+  );
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
   const [paymentReference, setPaymentReference] = useState('');
 
@@ -313,18 +324,15 @@ export function CreateBillScreen({ navigation }: Props) {
       }
 
       const finalTotal = Math.max(0, subtotal - discountNum - pointsNum);
-      const payments =
-        finalTotal > 0
-          ? [
-              {
-                method: paymentMethod,
-                amount: finalTotal,
-                ...(paymentReference.trim()
-                  ? { reference: paymentReference.trim() }
-                  : {}),
-              },
-            ]
-          : [];
+      const payments = [
+        {
+          method: paymentMethod,
+          amount: finalTotal,
+          ...(paymentReference.trim()
+            ? { reference: paymentReference.trim() }
+            : {}),
+        },
+      ];
 
       const sale = await createSale(
         {
@@ -382,6 +390,17 @@ export function CreateBillScreen({ navigation }: Props) {
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
         >
+          {exchangeFromBillNo ? (
+            <View style={styles.exchangeBanner} testID="bill-exchange-banner">
+              <Text style={styles.exchangeBannerText}>
+                Exchange for Bill #{exchangeFromBillNo} —{' '}
+                {selectedCustomer
+                  ? `${selectedCustomer.points_balance} loyalty point(s) available`
+                  : 'select new item(s) below'}
+              </Text>
+            </View>
+          ) : null}
+
           {submitError ? (
             <View style={styles.errorBox} testID="bill-submit-error">
               <Text style={styles.errorText}>{submitError}</Text>
@@ -865,6 +884,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 10,
     padding: 12,
+  },
+  exchangeBanner: {
+    backgroundColor: '#EFF6FF',
+    borderColor: '#BFDBFE',
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 12,
+  },
+  exchangeBannerText: {
+    color: '#1E40AF',
+    fontSize: 13,
+    fontWeight: '600',
   },
   errorText: {
     color: '#B91C1C',

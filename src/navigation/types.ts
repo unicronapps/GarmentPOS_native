@@ -1,10 +1,15 @@
 import { NavigatorScreenParams } from '@react-navigation/native';
-import { CustomerRecord, SaleRecord } from '../types/billing';
+import {
+  CustomerRecord,
+  ReturnRecord,
+  SaleRecord,
+} from '../types/billing';
 import { VariantLabelInfo } from '../utils/whatsappBill';
 
 export type MainTabParamList = {
   Home: undefined;
   Bills: { customerId?: string; customerName?: string } | undefined;
+  Returns: undefined;
   Customers: undefined;
   Settings: undefined;
 };
@@ -21,12 +26,29 @@ export type RootStackParamList = {
     productName?: string;
     variantId?: string;
   };
-  CreateBill: undefined;
+  CreateBill:
+    | {
+        initialCustomer?: CustomerRecord | null;
+        initialPointsToRedeem?: number;
+        exchangeFromBillNo?: number | string;
+      }
+    | undefined;
   BillDetails: {
     saleId: string;
     initialSale?: SaleRecord;
     customer?: CustomerRecord | null;
     variantLabels?: Record<string, VariantLabelInfo>;
+  };
+  ReturnItems: {
+    saleId: string;
+    initialSale?: SaleRecord;
+    customer?: CustomerRecord | null;
+    variantLabels?: Record<string, VariantLabelInfo>;
+  };
+  ReturnDetails: {
+    returnId: string;
+    initialReturn?: ReturnRecord;
+    billNo?: number;
   };
   CustomerBills: { customerId: string; customerName?: string };
   CustomerDetails: { customerId: string; customerName?: string };

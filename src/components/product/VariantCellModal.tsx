@@ -18,14 +18,14 @@ interface VariantCellModalProps {
   isExisting?: boolean;
   existingStockQty?: number;
   disabled: boolean;
-  costPriceOverride: string;
+  mrpOverride: string;
   sellingPriceOverride: string;
-  defaultCostPrice: string;
+  defaultMrp: string;
   defaultSellingPrice: string;
   onClose: () => void;
   onSave: (updates: {
     disabled: boolean;
-    costPriceOverride: string;
+    mrpOverride: string;
     sellingPriceOverride: string;
   }) => void;
 }
@@ -37,35 +37,35 @@ export function VariantCellModal({
   isExisting = false,
   existingStockQty = 0,
   disabled: initialDisabled,
-  costPriceOverride: initialCost,
+  mrpOverride: initialMrp,
   sellingPriceOverride: initialSelling,
-  defaultCostPrice,
+  defaultMrp,
   defaultSellingPrice,
   onClose,
   onSave,
 }: VariantCellModalProps) {
   const [cellDisabled, setCellDisabled] = useState(initialDisabled);
-  const [costText, setCostText] = useState(initialCost);
+  const [mrpText, setMrpText] = useState(initialMrp);
   const [sellingText, setSellingText] = useState(initialSelling);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (visible) {
       setCellDisabled(initialDisabled);
-      setCostText(initialCost);
+      setMrpText(initialMrp);
       setSellingText(initialSelling);
       setError(null);
     }
-  }, [visible, initialDisabled, initialCost, initialSelling]);
+  }, [visible, initialDisabled, initialMrp, initialSelling]);
 
   const handleSave = () => {
-    const trimmedCost = costText.trim();
+    const trimmedMrp = mrpText.trim();
     const trimmedSelling = sellingText.trim();
 
-    if (trimmedCost) {
-      const parsedCost = Number(trimmedCost);
-      if (!Number.isFinite(parsedCost) || parsedCost < 0) {
-        setError('Cost price override must be 0 or greater.');
+    if (trimmedMrp) {
+      const parsedMrp = Number(trimmedMrp);
+      if (!Number.isFinite(parsedMrp) || parsedMrp < 0) {
+        setError('MRP override must be 0 or greater.');
         return;
       }
     }
@@ -80,7 +80,7 @@ export function VariantCellModal({
 
     onSave({
       disabled: cellDisabled,
-      costPriceOverride: trimmedCost,
+      mrpOverride: trimmedMrp,
       sellingPriceOverride: trimmedSelling,
     });
   };
@@ -131,20 +131,18 @@ export function VariantCellModal({
           ) : null}
 
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Cost Price Override (optional)</Text>
+            <Text style={styles.label}>MRP Override (optional)</Text>
             <TextInput
-              testID="cell-cost-override-input"
+              testID="cell-mrp-override-input"
               style={styles.input}
-              value={costText}
+              value={mrpText}
               onChangeText={text => {
-                setCostText(text);
+                setMrpText(text);
                 if (error) {
                   setError(null);
                 }
               }}
-              placeholder={
-                defaultCostPrice ? `Default: ${defaultCostPrice}` : 'None'
-              }
+              placeholder={defaultMrp ? `Default: ${defaultMrp}` : 'None'}
               placeholderTextColor="#94A3B8"
               keyboardType="decimal-pad"
               editable={!cellDisabled}

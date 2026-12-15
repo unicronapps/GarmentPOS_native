@@ -36,7 +36,7 @@ const catalogProduct: CreateProductApiResponse = {
       size: 'M',
       colour: 'Black',
       barcode: '8901234567890',
-      cost_price: '150.00',
+      mrp: '299.00',
       selling_price: '200.00',
       stock_qty: 10,
       low_stock_level: 3,

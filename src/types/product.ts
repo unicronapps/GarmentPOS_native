@@ -6,7 +6,7 @@ export interface ProductRecord {
   brand: string | null;
   hsn_code: string | null;
   gst_rate: number | null;
-  cost_price: number | null;
+  mrp: number | null;
   selling_price: number;
   created_at: string;
 }
@@ -25,7 +25,7 @@ export interface ProductVariantRecord {
   size: string;
   colour: string;
   barcode: string;
-  cost_price: number | null;
+  mrp: number | null;
   selling_price: number;
   is_active: boolean;
 }
@@ -52,14 +52,14 @@ export interface ProductChanges {
   brand?: string | null;
   hsn_code?: string | null;
   gst_rate?: number | null;
-  cost_price?: number | null;
+  mrp?: number | null;
   selling_price?: number;
   low_stock_level?: number;
 }
 
 export interface VariantUpdatePatch {
   id: string;
-  cost_price?: number | null;
+  mrp?: number | null;
   selling_price?: number;
   low_stock_level?: number;
   is_active?: boolean;
@@ -136,8 +136,8 @@ export interface CreateProductVariantPayload {
   size: string;
   colour: string;
   barcode: string;
-  cost_price: number;
   selling_price: number;
+  mrp?: number | null;
   low_stock_level: number;
   opening_qty: number;
 }
@@ -166,11 +166,18 @@ export interface ApiProductVariantResponse {
   size: string;
   colour: string;
   barcode: string;
-  cost_price: number | string;
+  mrp?: number | string | null;
   selling_price: number | string;
   stock_qty?: number;
   low_stock_level: number;
   is_active?: boolean;
+}
+
+export interface ApiVariantByBarcodeResponse extends ApiProductVariantResponse {
+  product_name: string;
+  category?: string | null;
+  brand?: string | null;
+  gst_rate?: number | string;
 }
 
 export interface ApiProductImageResponse {
@@ -212,8 +219,8 @@ export interface UpdateProductVariantApiPayload {
   size: string;
   colour: string;
   barcode: string;
-  cost_price: number;
   selling_price: number;
+  mrp?: number | null;
   low_stock_level: number;
   opening_qty?: number;
   is_active?: boolean;
@@ -263,7 +270,7 @@ export interface VariantCellState {
   barcode: string;
   quantityText: string;
   disabled: boolean;
-  costPriceOverride: string;
+  mrpOverride: string;
   sellingPriceOverride: string;
   isExisting?: boolean;
   existingStockQty?: number;

@@ -20,7 +20,7 @@ export interface ProductDiffFormInput {
   brand: string;
   hsnCode: string;
   gstRate: string;
-  costPrice: string;
+  mrp: string;
   sellingPrice: string;
   lowStockLevel: string;
   effectiveColours: string[];
@@ -49,9 +49,7 @@ export function computeProductUpdateDiff(
   const nextBrand = input.brand.trim() || null;
   const nextHsn = input.hsnCode.trim() || null;
   const nextGst = input.gstRate.trim() ? Number(input.gstRate.trim()) : null;
-  const nextCost = input.costPrice.trim()
-    ? Number(input.costPrice.trim())
-    : null;
+  const nextMrp = input.mrp.trim() ? Number(input.mrp.trim()) : null;
   const nextSelling = Number(input.sellingPrice.trim());
   const nextLowStock = Number(input.lowStockLevel.trim());
 
@@ -71,8 +69,8 @@ export function computeProductUpdateDiff(
   if (nextGst !== original.product.gst_rate) {
     productChanges.gst_rate = nextGst;
   }
-  if (nextCost !== original.product.cost_price) {
-    productChanges.cost_price = nextCost;
+  if (nextMrp !== original.product.mrp) {
+    productChanges.mrp = nextMrp;
   }
   if (
     Number.isFinite(nextSelling) &&
@@ -138,9 +136,9 @@ export function computeProductUpdateDiff(
     const cell = input.cells[key];
 
     const nextIsActive = cell ? !cell.disabled : origVariant.is_active;
-    const resolvedCost = cell?.costPriceOverride.trim()
-      ? Number(cell.costPriceOverride.trim())
-      : nextCost;
+    const resolvedMrp = cell?.mrpOverride.trim()
+      ? Number(cell.mrpOverride.trim())
+      : nextMrp;
     const resolvedSelling = cell?.sellingPriceOverride.trim()
       ? Number(cell.sellingPriceOverride.trim())
       : Number.isFinite(nextSelling)
@@ -155,8 +153,8 @@ export function computeProductUpdateDiff(
       size: origVariant.size,
       colour: origVariant.colour,
       barcode: origVariant.barcode,
-      cost_price: resolvedCost ?? 0,
       selling_price: resolvedSelling,
+      ...(resolvedMrp !== null ? { mrp: resolvedMrp } : {}),
       low_stock_level: resolvedLowStock,
       is_active: nextIsActive,
     });
@@ -168,8 +166,8 @@ export function computeProductUpdateDiff(
     const patch: VariantUpdatePatch = { id: origVariant.id };
     let variantChanged = false;
 
-    if (resolvedCost !== origVariant.cost_price) {
-      patch.cost_price = resolvedCost;
+    if (resolvedMrp !== origVariant.mrp) {
+      patch.mrp = resolvedMrp;
       variantChanged = true;
     }
     if (
@@ -210,9 +208,9 @@ export function computeProductUpdateDiff(
       }
 
       const qty = parseNonNegativeInt(cell.quantityText);
-      const resolvedCost = cell.costPriceOverride.trim()
-        ? Number(cell.costPriceOverride.trim())
-        : nextCost;
+      const resolvedMrp = cell.mrpOverride.trim()
+        ? Number(cell.mrpOverride.trim())
+        : nextMrp;
       const resolvedSelling = cell.sellingPriceOverride.trim()
         ? Number(cell.sellingPriceOverride.trim())
         : nextSelling;
@@ -227,7 +225,7 @@ export function computeProductUpdateDiff(
         size,
         colour,
         barcode: cell.barcode,
-        cost_price: resolvedCost,
+        mrp: resolvedMrp,
         selling_price: resolvedSelling,
         is_active: true,
       });
@@ -236,8 +234,8 @@ export function computeProductUpdateDiff(
         size,
         colour,
         barcode: cell.barcode,
-        cost_price: resolvedCost ?? 0,
         selling_price: resolvedSelling,
+        ...(resolvedMrp !== null ? { mrp: resolvedMrp } : {}),
         low_stock_level: resolvedLowStock,
         opening_qty: qty,
       });

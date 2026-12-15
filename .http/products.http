@@ -25,6 +25,7 @@ Content-Type: application/json
       "barcode": "8901234567890",
       "cost_price": 150,
       "selling_price": 399,
+      "mrp": 499,
       "low_stock_level": 3,
       "opening_qty": 20
     },
@@ -34,6 +35,7 @@ Content-Type: application/json
       "barcode": "8901234567891",
       "cost_price": 150,
       "selling_price": 399,
+      "mrp": 499,
       "low_stock_level": 3,
       "opening_qty": 15
     }
