@@ -4,6 +4,8 @@ export interface ProductRecord {
   name: string;
   category: string | null;
   brand: string | null;
+  category_id?: string | null;
+  brand_id?: string | null;
   hsn_code: string | null;
   gst_rate: number | null;
   mrp: number | null;
@@ -50,6 +52,8 @@ export interface ProductChanges {
   name?: string;
   category?: string | null;
   brand?: string | null;
+  category_id?: string | null;
+  brand_id?: string | null;
   hsn_code?: string | null;
   gst_rate?: number | null;
   mrp?: number | null;
@@ -153,6 +157,8 @@ export interface CreateProductApiRequest {
   name: string;
   category: string | null;
   brand: string | null;
+  category_id?: string | null;
+  brand_id?: string | null;
   hsn_code: string | null;
   gst_rate: number;
   variants: CreateProductVariantPayload[];
@@ -194,6 +200,8 @@ export interface CreateProductApiResponse {
   name: string;
   category: string | null;
   brand: string | null;
+  category_id?: string | null;
+  brand_id?: string | null;
   hsn_code: string | null;
   gst_rate: number | string;
   is_active?: boolean;
@@ -208,6 +216,8 @@ export interface ProductSummary {
   name: string;
   category: string | null;
   brand: string | null;
+  category_id?: string | null;
+  brand_id?: string | null;
   hsn_code: string | null;
   gst_rate: number;
   is_active: boolean;
@@ -238,6 +248,8 @@ export interface UpdateProductApiRequest {
   name: string;
   category: string | null;
   brand: string | null;
+  category_id?: string | null;
+  brand_id?: string | null;
   hsn_code: string | null;
   gst_rate: number;
   variants: UpdateProductVariantApiPayload[];

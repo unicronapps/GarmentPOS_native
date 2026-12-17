@@ -79,6 +79,8 @@ export function mapApiProductToDetail(
       name: apiData.name,
       category: apiData.category,
       brand: apiData.brand,
+      category_id: apiData.category_id ?? null,
+      brand_id: apiData.brand_id ?? null,
       hsn_code: apiData.hsn_code,
       gst_rate:
         apiData.gst_rate !== undefined && apiData.gst_rate !== null
@@ -123,6 +125,8 @@ export async function fetchProducts(
     name: string;
     category: string | null;
     brand: string | null;
+    category_id?: string | null;
+    brand_id?: string | null;
     hsn_code: string | null;
     gst_rate: number | string;
     is_active?: boolean;
@@ -139,6 +143,8 @@ export async function fetchProducts(
     name: item.name,
     category: item.category ?? null,
     brand: item.brand ?? null,
+    category_id: item.category_id ?? null,
+    brand_id: item.brand_id ?? null,
     hsn_code: item.hsn_code ?? null,
     gst_rate: Number(item.gst_rate ?? 0),
     is_active: item.is_active ?? true,
@@ -227,6 +233,8 @@ export async function saveProduct(
     name: request.product.name,
     category: request.product.category,
     brand: request.product.brand,
+    category_id: request.product.category_id ?? null,
+    brand_id: request.product.brand_id ?? null,
     hsn_code: request.product.hsn_code,
     gst_rate: request.product.gst_rate ?? 0,
     variants: request.variants.map(variant => ({
@@ -308,6 +316,14 @@ export async function saveProduct(
           : request.product.category,
       brand:
         created.brand !== undefined ? created.brand : request.product.brand,
+      category_id:
+        created.category_id !== undefined
+          ? created.category_id
+          : (request.product.category_id ?? null),
+      brand_id:
+        created.brand_id !== undefined
+          ? created.brand_id
+          : (request.product.brand_id ?? null),
       hsn_code:
         created.hsn_code !== undefined
           ? created.hsn_code

@@ -1,5 +1,12 @@
-import React from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  BrandRecord,
+  CatalogItem,
+  CatalogKind,
+  CategoryRecord,
+} from '../../types/catalog';
+import { CatalogPickerModal } from './CatalogPickerModal';
 
 export interface ProductFormErrors {
   name?: string;
@@ -15,6 +22,12 @@ interface ProductFormFieldsProps {
   name: string;
   category: string;
   brand: string;
+  categoryId?: string | null;
+  brandId?: string | null;
+  categories?: CategoryRecord[];
+  brands?: BrandRecord[];
+  catalogLoading?: boolean;
+  catalogError?: string | null;
   hsnCode: string;
   gstRate: string;
   mrp: string;
@@ -24,8 +37,11 @@ interface ProductFormFieldsProps {
   errors: ProductFormErrors;
   disabled?: boolean;
   onChangeName: (value: string) => void;
-  onChangeCategory: (value: string) => void;
-  onChangeBrand: (value: string) => void;
+  onChangeCategory?: (value: string) => void;
+  onChangeBrand?: (value: string) => void;
+  onSelectCategory?: (item: CatalogItem | null) => void;
+  onSelectBrand?: (item: CatalogItem | null) => void;
+  onRetryCatalog?: () => void;
   onChangeHsnCode: (value: string) => void;
   onChangeGstRate: (value: string) => void;
   onChangeMrp: (value: string) => void;
@@ -37,6 +53,12 @@ export function ProductFormFields({
   name,
   category,
   brand,
+  categoryId = null,
+  brandId = null,
+  categories = [],
+  brands = [],
+  catalogLoading = false,
+  catalogError = null,
   hsnCode,
   gstRate,
   mrp,
@@ -48,12 +70,23 @@ export function ProductFormFields({
   onChangeName,
   onChangeCategory,
   onChangeBrand,
+  onSelectCategory,
+  onSelectBrand,
+  onRetryCatalog,
   onChangeHsnCode,
   onChangeGstRate,
   onChangeMrp,
   onChangeSellingPrice,
   onChangeLowStockLevel,
 }: ProductFormFieldsProps) {
+  const [pickerKind, setPickerKind] = useState<CatalogKind | null>(null);
+
+  const displayCategory =
+    (categoryId ? categories.find(c => c.id === categoryId)?.name : undefined) ??
+    category;
+  const displayBrand =
+    (brandId ? brands.find(b => b.id === brandId)?.name : undefined) ?? brand;
+
   return (
     <>
       <View style={styles.card}>
@@ -80,27 +113,91 @@ export function ProductFormFields({
         <View style={styles.twoColRow}>
           <View style={[styles.fieldGroup, styles.flex]}>
             <Text style={styles.label}>Category</Text>
-            <TextInput
-              testID="product-category-input"
-              style={styles.input}
-              value={category}
-              onChangeText={onChangeCategory}
-              placeholder="e.g. Shirts"
-              placeholderTextColor="#94A3B8"
-              editable={!disabled}
-            />
+            {onSelectCategory ? (
+              <View style={styles.selectorRow}>
+                <Pressable
+                  testID="product-category-selector"
+                  disabled={disabled}
+                  style={styles.selectorButton}
+                  onPress={() => setPickerKind('categories')}
+                >
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.selectorText,
+                      !displayCategory && styles.selectorPlaceholder,
+                    ]}
+                  >
+                    {displayCategory || 'Select category'}
+                  </Text>
+                  <Text style={styles.selectorChevron}>▾</Text>
+                </Pressable>
+                {displayCategory ? (
+                  <Pressable
+                    testID="product-category-clear"
+                    disabled={disabled}
+                    style={styles.clearChip}
+                    onPress={() => onSelectCategory(null)}
+                  >
+                    <Text style={styles.clearChipText}>✕</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : (
+              <TextInput
+                testID="product-category-input"
+                style={styles.input}
+                value={category}
+                onChangeText={onChangeCategory}
+                placeholder="e.g. Shirts"
+                placeholderTextColor="#94A3B8"
+                editable={!disabled}
+              />
+            )}
           </View>
           <View style={[styles.fieldGroup, styles.flex]}>
             <Text style={styles.label}>Brand</Text>
-            <TextInput
-              testID="product-brand-input"
-              style={styles.input}
-              value={brand}
-              onChangeText={onChangeBrand}
-              placeholder="e.g. Raymond"
-              placeholderTextColor="#94A3B8"
-              editable={!disabled}
-            />
+            {onSelectBrand ? (
+              <View style={styles.selectorRow}>
+                <Pressable
+                  testID="product-brand-selector"
+                  disabled={disabled}
+                  style={styles.selectorButton}
+                  onPress={() => setPickerKind('brands')}
+                >
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.selectorText,
+                      !displayBrand && styles.selectorPlaceholder,
+                    ]}
+                  >
+                    {displayBrand || 'Select brand'}
+                  </Text>
+                  <Text style={styles.selectorChevron}>▾</Text>
+                </Pressable>
+                {displayBrand ? (
+                  <Pressable
+                    testID="product-brand-clear"
+                    disabled={disabled}
+                    style={styles.clearChip}
+                    onPress={() => onSelectBrand(null)}
+                  >
+                    <Text style={styles.clearChipText}>✕</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : (
+              <TextInput
+                testID="product-brand-input"
+                style={styles.input}
+                value={brand}
+                onChangeText={onChangeBrand}
+                placeholder="e.g. Raymond"
+                placeholderTextColor="#94A3B8"
+                editable={!disabled}
+              />
+            )}
           </View>
         </View>
 
@@ -208,6 +305,27 @@ export function ProductFormFields({
           </View>
         ) : null}
       </View>
+
+      {pickerKind ? (
+        <CatalogPickerModal
+          visible
+          kind={pickerKind}
+          items={pickerKind === 'categories' ? categories : brands}
+          selectedId={pickerKind === 'categories' ? categoryId : brandId}
+          selectedName={pickerKind === 'categories' ? displayCategory : displayBrand}
+          loading={catalogLoading}
+          error={catalogError}
+          onSelect={item => {
+            if (pickerKind === 'categories') {
+              onSelectCategory?.(item);
+            } else {
+              onSelectBrand?.(item);
+            }
+          }}
+          onRetry={onRetryCatalog}
+          onClose={() => setPickerKind(null)}
+        />
+      ) : null}
     </>
   );
 }
@@ -250,6 +368,51 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#0F172A',
     backgroundColor: '#F8FAFC',
+  },
+  selectorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  selectorButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    backgroundColor: '#F8FAFC',
+    gap: 6,
+  },
+  selectorText: {
+    flex: 1,
+    fontSize: 14,
+    color: '#0F172A',
+    fontWeight: '500',
+  },
+  selectorPlaceholder: {
+    color: '#94A3B8',
+    fontWeight: '400',
+  },
+  selectorChevron: {
+    fontSize: 12,
+    color: '#64748B',
+  },
+  clearChip: {
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    backgroundColor: '#FEF2F2',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 10,
+  },
+  clearChipText: {
+    fontSize: 12,
+    color: '#DC2626',
+    fontWeight: '700',
   },
   inputError: {
     borderColor: '#DC2626',

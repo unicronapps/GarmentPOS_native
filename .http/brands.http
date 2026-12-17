@@ -1,0 +1,26 @@
+@baseUrl = http://192.168.29.47:8000
+@storeId = 179e1832-170a-49c8-abb6-e4a9a0188834
+@brandId = 00000000-0000-0000-0000-000000000000
+
+### Create a brand
+POST {{baseUrl}}/brands
+Content-Type: application/json
+
+{
+  "store_id": "{{storeId}}",
+  "name": "HouseBrand"
+}
+
+### List brands for a store
+GET {{baseUrl}}/brands?store_id={{storeId}}
+
+### Update a brand's name
+PUT {{baseUrl}}/brands/{{brandId}}
+Content-Type: application/json
+
+{
+  "name": "HouseBrand Renamed"
+}
+
+### Delete a brand (fails with 409 if any product still references it)
+DELETE {{baseUrl}}/brands/{{brandId}}

@@ -1,6 +1,19 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { CompositeScreenProps } from '@react-navigation/native';
+import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
+import { MainTabParamList, RootStackParamList } from '../navigation/types';
+
+type NavigationProp = CompositeScreenProps<
+  BottomTabScreenProps<MainTabParamList, 'Settings'>,
+  NativeStackScreenProps<RootStackParamList>
+>['navigation'];
+
+interface Props {
+  navigation?: NavigationProp;
+}
 
 function maskToken(token: string): string {
   if (token.length <= 12) {
@@ -9,7 +22,7 @@ function maskToken(token: string): string {
   return `${token.slice(0, 8)}...${token.slice(-4)}`;
 }
 
-export function SettingsScreen() {
+export function SettingsScreen({ navigation }: Props = {}) {
   const { tenant, signOut } = useAuth();
 
   return (
@@ -43,6 +56,24 @@ export function SettingsScreen() {
             <Text style={styles.rowLabel}>Access Token</Text>
             <Text style={styles.rowValue}>{maskToken(tenant.accessToken)}</Text>
           </View>
+        </View>
+      ) : null}
+
+      {navigation ? (
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Catalog</Text>
+          <Pressable
+            testID="settings-manage-catalog-button"
+            style={({ pressed }) => [
+              styles.manageButton,
+              pressed && styles.buttonPressed,
+            ]}
+            onPress={() => navigation.navigate('BrandsAndCategories')}
+          >
+            <Text style={styles.manageButtonText}>
+              Manage Brands & Categories
+            </Text>
+          </Pressable>
         </View>
       ) : null}
 
@@ -108,6 +139,20 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingVertical: 14,
     alignItems: 'center',
+  },
+  manageButton: {
+    backgroundColor: '#EFF6FF',
+    borderColor: '#BFDBFE',
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+  },
+  manageButtonText: {
+    color: '#1D4ED8',
+    fontSize: 14,
+    fontWeight: '700',
   },
   signOutText: {
     color: '#FFFFFF',

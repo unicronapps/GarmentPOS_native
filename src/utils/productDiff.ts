@@ -18,6 +18,8 @@ export interface ProductDiffFormInput {
   name: string;
   category: string;
   brand: string;
+  categoryId?: string | null;
+  brandId?: string | null;
   hsnCode: string;
   gstRate: string;
   mrp: string;
@@ -47,6 +49,14 @@ export function computeProductUpdateDiff(
   const nextName = input.name.trim();
   const nextCategory = input.category.trim() || null;
   const nextBrand = input.brand.trim() || null;
+  const nextCategoryId =
+    input.categoryId !== undefined
+      ? input.categoryId || null
+      : (original.product.category_id ?? null);
+  const nextBrandId =
+    input.brandId !== undefined
+      ? input.brandId || null
+      : (original.product.brand_id ?? null);
   const nextHsn = input.hsnCode.trim() || null;
   const nextGst = input.gstRate.trim() ? Number(input.gstRate.trim()) : null;
   const nextMrp = input.mrp.trim() ? Number(input.mrp.trim()) : null;
@@ -62,6 +72,12 @@ export function computeProductUpdateDiff(
   }
   if (nextBrand !== original.product.brand) {
     productChanges.brand = nextBrand;
+  }
+  if (nextCategoryId !== (original.product.category_id ?? null)) {
+    productChanges.category_id = nextCategoryId;
+  }
+  if (nextBrandId !== (original.product.brand_id ?? null)) {
+    productChanges.brand_id = nextBrandId;
   }
   if (nextHsn !== original.product.hsn_code) {
     productChanges.hsn_code = nextHsn;
@@ -282,6 +298,8 @@ export function computeProductUpdateDiff(
     name: nextName,
     category: nextCategory,
     brand: nextBrand,
+    category_id: nextCategoryId,
+    brand_id: nextBrandId,
     hsn_code: nextHsn,
     gst_rate: nextGst ?? 0,
     variants: apiVariants,

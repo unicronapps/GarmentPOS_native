@@ -14,6 +14,7 @@ import { ReturnItemsScreen } from '../screens/ReturnItemsScreen';
 import { ReturnDetailsScreen } from '../screens/ReturnDetailsScreen';
 import { BillsScreen } from '../screens/BillsScreen';
 import { CustomerDetailsScreen } from '../screens/CustomerDetailsScreen';
+import { BrandsAndCategoriesScreen } from '../screens/BrandsAndCategoriesScreen';
 import { AuthScreen } from '../screens/AuthScreen';
 import { useAuth } from '../context/AuthContext';
 
@@ -90,6 +91,11 @@ export function RootNavigator() {
             name="CustomerDetails"
             component={CustomerDetailsScreen}
             options={{ title: 'Customer Loyalty' }}
+          />
+          <Stack.Screen
+            name="BrandsAndCategories"
+            component={BrandsAndCategoriesScreen}
+            options={{ title: 'Brands & Categories' }}
           />
         </>
       ) : (

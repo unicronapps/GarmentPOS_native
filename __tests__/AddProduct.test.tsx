@@ -65,7 +65,43 @@ describe('AddProductScreen & product utilities', () => {
     });
     jest.restoreAllMocks();
     (globalThis as { fetch?: unknown }).fetch = jest.fn(
-      async (_url: string, init?: { body?: string }) => {
+      async (url: string, init?: { method?: string; body?: string }) => {
+        const method = init?.method ?? 'GET';
+        if (
+          method === 'GET' &&
+          url ===
+            `${API_BASE_URL}/categories?store_id=${encodeURIComponent(STATIC_STORE_ID)}`
+        ) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => [
+              {
+                id: 'cat-tshirts',
+                store_id: STATIC_STORE_ID,
+                name: 'T-Shirts',
+              },
+            ],
+          };
+        }
+        if (
+          method === 'GET' &&
+          url ===
+            `${API_BASE_URL}/brands?store_id=${encodeURIComponent(STATIC_STORE_ID)}`
+        ) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => [
+              {
+                id: 'brand-house',
+                store_id: STATIC_STORE_ID,
+                name: 'HouseBrand',
+              },
+            ],
+          };
+        }
+
         const body = JSON.parse(init?.body ?? '{}') as CreateProductApiRequest;
         return {
           ok: true,
@@ -76,6 +112,8 @@ describe('AddProductScreen & product utilities', () => {
             name: body.name,
             category: body.category,
             brand: body.brand,
+            category_id: body.category_id ?? null,
+            brand_id: body.brand_id ?? null,
             hsn_code: body.hsn_code,
             gst_rate: body.gst_rate,
             created_at: new Date().toISOString(),
@@ -262,6 +300,57 @@ describe('AddProductScreen & product utilities', () => {
         tree.root.findByProps({ testID: 'sizes-chip-L' }).props.onPress();
       });
 
+      // Select category & brand from fetched catalog pickers, plus verify "Continue without" clears selection
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'product-category-selector' })
+          .props.onPress();
+      });
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'catalog-picker-item-cat-tshirts' })
+          .props.onPress();
+      });
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'product-category-selector' })
+          .props.onPress();
+      });
+      expect(
+        tree.root.findByProps({ testID: 'catalog-picker-continue-without' }),
+      ).toBeTruthy();
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'catalog-picker-continue-without' })
+          .props.onPress();
+      });
+      expect(
+        tree.root.findAllByProps({ testID: 'product-category-clear' }),
+      ).toHaveLength(0);
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'product-category-selector' })
+          .props.onPress();
+      });
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'catalog-picker-item-cat-tshirts' })
+          .props.onPress();
+      });
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'product-brand-selector' })
+          .props.onPress();
+      });
+      expect(
+        tree.root.findByProps({ testID: 'catalog-picker-continue-without' }),
+      ).toBeTruthy();
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'catalog-picker-item-brand-house' })
+          .props.onPress();
+      });
+
       // Attach optional photo for Black
       await ReactTestRenderer.act(async () => {
         await tree.root
@@ -325,14 +414,21 @@ describe('AddProductScreen & product utilities', () => {
 
       // Verify POST /products request matches .http/products.http shape
       const fetchMock = (globalThis as unknown as { fetch: jest.Mock }).fetch;
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-      const [calledUrl, calledInit] = fetchMock.mock.calls[0];
+      const postCalls = fetchMock.mock.calls.filter(
+        call => (call[1] as { method?: string } | undefined)?.method === 'POST',
+      );
+      expect(postCalls).toHaveLength(1);
+      const [calledUrl, calledInit] = postCalls[0];
       expect(calledUrl).toBe(`${API_BASE_URL}/products`);
       expect(calledInit.method).toBe('POST');
       const sentPayload = JSON.parse(calledInit.body) as CreateProductApiRequest;
       expect(sentPayload.store_id).toBe(STATIC_STORE_ID);
       expect(sentPayload.staff_id).toBe(STATIC_STAFF_ID);
       expect(sentPayload.name).toBe('Linen Kurta');
+      expect(sentPayload.category).toBe('T-Shirts');
+      expect(sentPayload.brand).toBe('HouseBrand');
+      expect(sentPayload.category_id).toBe('cat-tshirts');
+      expect(sentPayload.brand_id).toBe('brand-house');
       expect(sentPayload.gst_rate).toBe(0);
       expect(sentPayload.variants).toHaveLength(2);
       expect(sentPayload.variants[0]).toMatchObject({
@@ -360,7 +456,10 @@ describe('AddProductScreen & product utilities', () => {
       // Idempotent retry test with same product ID does not call POST again
       const retryResult = await productService.saveProduct(savedRequest);
       expect(retryResult.deduplicated).toBe(true);
-      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const postCallsAfterRetry = fetchMock.mock.calls.filter(
+        call => (call[1] as { method?: string } | undefined)?.method === 'POST',
+      );
+      expect(postCallsAfterRetry).toHaveLength(1);
 
       // printLabels called with copies = quantity by default (using server-returned variant IDs)
       const saveResult = await saveSpy.mock.results[0].value;

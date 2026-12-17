@@ -52,4 +52,5 @@ export type RootStackParamList = {
   };
   CustomerBills: { customerId: string; customerName?: string };
   CustomerDetails: { customerId: string; customerName?: string };
+  BrandsAndCategories: { initialTab?: 'categories' | 'brands' } | undefined;
 };

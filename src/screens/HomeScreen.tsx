@@ -94,6 +94,18 @@ export function HomeScreen({ navigation }: Props) {
         </View>
       </View>
 
+      <Pressable
+        testID="home-manage-catalog-button"
+        style={({ pressed }) => [
+          styles.catalogBar,
+          pressed && styles.buttonPressed,
+        ]}
+        onPress={() => navigation.navigate('BrandsAndCategories')}
+      >
+        <Text style={styles.catalogBarTitle}>Brands & Categories</Text>
+        <Text style={styles.catalogBarAction}>Manage ›</Text>
+      </Pressable>
+
       {loading && products.length === 0 ? (
         <View style={styles.centeredBox} testID="home-products-loading">
           <ActivityIndicator size="large" color="#1D4ED8" />
@@ -198,6 +210,27 @@ const styles = StyleSheet.create({
   actionButtons: {
     flexDirection: 'row',
     gap: 8,
+  },
+  catalogBar: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#CBD5E1',
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  catalogBarTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  catalogBarAction: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#1D4ED8',
   },
   billButton: {
     backgroundColor: '#16A34A',

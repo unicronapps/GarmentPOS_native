@@ -25,6 +25,7 @@ import { VariantGrid } from '../components/product/VariantGrid';
 import { VariantCellModal } from '../components/product/VariantCellModal';
 import { RowFillModal } from '../components/product/RowFillModal';
 import { useVariantGrid } from '../hooks/useVariantGrid';
+import { useCatalogOptions } from '../hooks/useCatalogOptions';
 import { saveProduct } from '../services/productService';
 import { printLabels } from '../services/labelPrinterService';
 import {
@@ -49,7 +50,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'AddProduct'>;
 const DEFAULT_LOW_STOCK_LEVEL = '3';
 
 export function AddProductScreen({ navigation }: Props) {
-  const { tenant, accessToken } = useAuth();
+  const { tenant, accessToken, isRestoring } = useAuth();
   const storeId = tenant?.storeId ?? STATIC_STORE_ID;
 
   // Product-level UUID generated once on device so save retries remain idempotent
@@ -59,7 +60,9 @@ export function AddProductScreen({ navigation }: Props) {
 
   const [name, setName] = useState('');
   const [category, setCategory] = useState('');
+  const [categoryId, setCategoryId] = useState<string | null>(null);
   const [brand, setBrand] = useState('');
+  const [brandId, setBrandId] = useState<string | null>(null);
   const [hsnCode, setHsnCode] = useState('');
   const [gstRate, setGstRate] = useState('');
   const [mrp, setMrp] = useState('');
@@ -91,6 +94,14 @@ export function AddProductScreen({ navigation }: Props) {
     ensureCell,
   } = useVariantGrid({ storeId, mode: 'add' });
 
+  const {
+    categories,
+    brands,
+    loading: catalogLoading,
+    error: catalogError,
+    reload: reloadCatalog,
+  } = useCatalogOptions({ storeId, accessToken, isRestoring });
+
   const [errors, setErrors] = useState<ProductFormErrors>({});
   const [isSaving, setIsSaving] = useState(false);
 
@@ -110,7 +121,9 @@ export function AddProductScreen({ navigation }: Props) {
     if (
       name.trim() ||
       category.trim() ||
+      categoryId ||
       brand.trim() ||
+      brandId ||
       hsnCode.trim() ||
       gstRate.trim() ||
       mrp.trim() ||
@@ -134,7 +147,9 @@ export function AddProductScreen({ navigation }: Props) {
   }, [
     name,
     category,
+    categoryId,
     brand,
+    brandId,
     hsnCode,
     gstRate,
     mrp,
@@ -271,6 +286,8 @@ export function AddProductScreen({ navigation }: Props) {
           name: trimmedName,
           category: category.trim() || null,
           brand: brand.trim() || null,
+          category_id: categoryId,
+          brand_id: brandId,
           hsn_code: hsnCode.trim() || null,
           gst_rate: gstNum,
           mrp: defaultMrpNum,
@@ -358,6 +375,12 @@ export function AddProductScreen({ navigation }: Props) {
             name={name}
             category={category}
             brand={brand}
+            categoryId={categoryId}
+            brandId={brandId}
+            categories={categories}
+            brands={brands}
+            catalogLoading={catalogLoading}
+            catalogError={catalogError}
             hsnCode={hsnCode}
             gstRate={gstRate}
             mrp={mrp}
@@ -372,8 +395,15 @@ export function AddProductScreen({ navigation }: Props) {
                 setErrors(prev => ({ ...prev, name: undefined }));
               }
             }}
-            onChangeCategory={setCategory}
-            onChangeBrand={setBrand}
+            onSelectCategory={item => {
+              setCategory(item?.name ?? '');
+              setCategoryId(item?.id ?? null);
+            }}
+            onSelectBrand={item => {
+              setBrand(item?.name ?? '');
+              setBrandId(item?.id ?? null);
+            }}
+            onRetryCatalog={reloadCatalog}
             onChangeHsnCode={setHsnCode}
             onChangeGstRate={text => {
               setGstRate(text);

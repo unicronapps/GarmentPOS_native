@@ -1,12 +1,17 @@
 @baseUrl = http://192.168.29.47:8000
 @storeId = 179e1832-170a-49c8-abb6-e4a9a0188834
-@productId = bda29074-035c-4e60-8197-313f94aaae4a
-
+@productId = 5e5ecac6-2841-43c6-ad5d-4186ab8dc2a0
 @staffId = dfb65bee-8af6-47a2-8fc6-755b21272b00
+@brandId = 00000000-0000-0000-0000-000000000000
+@categoryId = 00000000-0000-0000-0000-000000000000
 
 ### Create product with variants and images (single save)
-POST {{baseUrl}}/products
-Content-Type: application/json
+### Top-level staff_id is used for any stock_movements rows created by this
+### request. opening_qty on a new variant records an initial stock_movements
+### entry (reason: correction) and sets that variant's stock_qty.
+### category/brand (text) are kept for backward compatibility; category_id/brand_id
+### are the new FK references to the /categories and /brands tables - both optional,
+### independent of each other.
 POST {{baseUrl}}/products
 Content-Type: application/json
 
@@ -16,6 +21,8 @@ Content-Type: application/json
   "name": "Men's Crew Neck T-Shirt",
   "category": "T-Shirts",
   "brand": "HouseBrand",
+  "category_id": "{{categoryId}}",
+  "brand_id": "{{brandId}}",
   "hsn_code": "6109",
   "gst_rate": 5,
   "variants": [
@@ -45,7 +52,6 @@ Content-Type: application/json
   ]
 }
 
-
 ### Edit product: update existing variant/image, add a new variant,
 ### and drop any variant/image not included in this payload.
 ### Replace the variant/image "id" values with real ones from the create response.
@@ -62,50 +68,55 @@ Content-Type: application/json
   "gst_rate": 12,
   "variants": [
     {
-      "id": "f89680c6-f0e1-4daf-b37e-ffb003cc1941",
+      "id": "ad48c885-308f-4d1d-9585-5b46415f73bf",
       "size": "M",
       "colour": "Blackssss",
-      "barcode": "8901234567890",
+      "barcode": "8901234567890asas",
       "cost_price": 150,
       "selling_price": 349,
-      "low_stock_level": 3
-    },
-    {
-      "size": "XL",
-      "colour": "Black",
-      "barcode": "8901234567892",
-      "cost_price": 150,
-      "selling_price": 399,
-      "low_stock_level": 3,
-      "opening_qty": 10
+      "mrp": 499,
+      "low_stock_level": 99,
+      "stock_qty": 10000
     }
   ],
   "images": [
-    {
-      "id": "2c6f6e9b-17cc-4b66-80b7-58b254ee0e5b",
-      "colour": "Black",
-      "url": "https://example.com/images/tshirt-black-v2.jpg"
-    }
+
   ]
+}
+
+### Edit product: adjust an existing variant's stock_qty.
+### stock_qty is the DESIRED total, not a delta - only creates a
+### stock_movements row (reason: correction) if it differs from the
+### variant's current stock_qty. staff_id (top-level) is required when it does.
+PUT {{baseUrl}}/products/{{productId}}
+Content-Type: application/json
+
+{
+  "store_id": "{{storeId}}",
+  "staff_id": "{{staffId}}",
+  "name": "Men's Crew Neck T-Shirt (Updated)",
+  "category": "T-Shirts",
+  "brand": "HouseBrand",
+  "hsn_code": "6109",
+  "gst_rate": 12,
+  "variants": [
+    {
+      "id": "f89680c6-f0e1-4daf-b37e-ffb003cc1941",
+      "size": "M",
+      "colour": "Black",
+      "barcode": "8901234567890",
+      "cost_price": 150,
+      "selling_price": 349,
+      "mrp": 499,
+      "low_stock_level": 3,
+      "stock_qty": 25
+    }
+  ],
+  "images": []
 }
 
 ### List all products
 GET {{baseUrl}}/products
-
-# [
-#   {
-#     "id": "bda29074-035c-4e60-8197-313f94aaae4a",
-#     "store_id": "179e1832-170a-49c8-abb6-e4a9a0188834",
-#     "name": "Men's Crew Neck T-Shirt (Updated)",
-#     "category": "T-Shirts",
-#     "brand": "HouseBrand",
-#     "hsn_code": "6109",
-#     "gst_rate": "12.00",
-#     "is_active": true,
-#     "created_at": "2026-12-13T07:41:49.654Z"
-#   }
-# ]
-
 
 ### List products for a store
 GET {{baseUrl}}/products?store_id={{storeId}}
@@ -113,82 +124,12 @@ GET {{baseUrl}}/products?store_id={{storeId}}
 ### Get product by id (includes variants and images)
 GET {{baseUrl}}/products/{{productId}}
 
-# Response example
-# {
-#   "id": "bda29074-035c-4e60-8197-313f94aaae4a",
-#   "store_id": "179e1832-170a-49c8-abb6-e4a9a0188834",
-#   "name": "Men's Crew Neck T-Shirt (Updated)",
-#   "category": "T-Shirts",
-#   "brand": "HouseBrand",
-#   "hsn_code": "6109",
-#   "gst_rate": "12.00",
-#   "is_active": true,
-#   "created_at": "2026-12-13T07:41:49.654Z",
-#   "variants": [
-#     {
-#       "id": "f89680c6-f0e1-4daf-b37e-ffb003cc1941",
-#       "store_id": "179e1832-170a-49c8-abb6-e4a9a0188834",
-#       "product_id": "bda29074-035c-4e60-8197-313f94aaae4a",
-#       "size": "M",
-#       "colour": "Blackssss",
-#       "barcode": "8901234567890",
-#       "cost_price": "150.00",
-#       "selling_price": "349.00",
-#       "stock_qty": 0,
-#       "low_stock_level": 3,
-#       "is_active": true,
-#       "created_at": "2026-12-13T07:41:49.654Z"
-#     },
-#     {
-#       "id": "c660a80c-f747-4950-b183-26eb561858fb",
-#       "store_id": "179e1832-170a-49c8-abb6-e4a9a0188834",
-#       "product_id": "bda29074-035c-4e60-8197-313f94aaae4a",
-#       "size": "XL",
-#       "colour": "Black",
-#       "barcode": "8901234567892",
-#       "cost_price": "150.00",
-#       "selling_price": "399.00",
-#       "stock_qty": 0,
-#       "low_stock_level": 3,
-#       "is_active": true,
-#       "created_at": "2026-12-13T07:43:31.576Z"
-#     }
-#   ],
-#   "images": [
-#     {
-#       "id": "2c6f6e9b-17cc-4b66-80b7-58b254ee0e5b",
-#       "store_id": "179e1832-170a-49c8-abb6-e4a9a0188834",
-#       "product_id": "bda29074-035c-4e60-8197-313f94aaae4a",
-#       "colour": "Black",
-#       "url": "https://example.com/images/tshirt-black-v2.jpg"
-#     }
-#   ]
-# }
-
-### Delete product
-DELETE {{baseUrl}}/products/{{productId}}
-
+### Search products by partial name match (returns full info: variants + images)
+GET {{baseUrl}}/products/search?store_id={{storeId}}&name=test
 
 ### Search variant by barcode (POS scan-to-add-item lookup).
 ### Returns the variant joined with its parent product's name/category/brand/gst_rate.
 GET {{baseUrl}}/products/variants/by-barcode?store_id={{storeId}}&barcode=8901234567890
 
-# Response 
-# {
-#   "id": "f89680c6-f0e1-4daf-b37e-ffb003cc1941",
-#   "store_id": "179e1832-170a-49c8-abb6-e4a9a0188834",
-#   "product_id": "bda29074-035c-4e60-8197-313f94aaae4a",
-#   "size": "M",
-#   "colour": "Blackssss",
-#   "barcode": "8901234567890",
-#   "cost_price": "150.00",
-#   "selling_price": "349.00",
-#   "stock_qty": 0,
-#   "low_stock_level": 3,
-#   "is_active": true,
-#   "created_at": "2026-12-13T07:41:49.654Z",
-#   "product_name": "Men's Crew Neck T-Shirt (Updated)",
-#   "category": "T-Shirts",
-#   "brand": "HouseBrand",
-#   "gst_rate": "12.00"
-# }
+### Delete product
+DELETE {{baseUrl}}/products/{{productId}}

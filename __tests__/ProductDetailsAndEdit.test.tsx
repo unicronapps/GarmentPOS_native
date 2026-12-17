@@ -30,6 +30,8 @@ function buildServerProductFixture(): CreateProductApiResponse {
     name: 'Classic Linen Mandarin Shirt',
     category: 'Shirts',
     brand: 'LinenCraft',
+    category_id: 'cat-shirts',
+    brand_id: 'brand-linen',
     hsn_code: '6205',
     gst_rate: '5.00',
     is_active: true,
@@ -186,6 +188,42 @@ describe('ProductDetailsScreen, EditProductScreen, and change detection (real AP
     (globalThis as { fetch?: unknown }).fetch = jest.fn(
       async (url: string, init?: { method?: string; body?: string }) => {
         const method = init?.method ?? 'GET';
+        if (
+          method === 'GET' &&
+          url ===
+            `${API_BASE_URL}/categories?store_id=${encodeURIComponent(STATIC_STORE_ID)}`
+        ) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => [
+              { id: 'cat-shirts', store_id: STATIC_STORE_ID, name: 'Shirts' },
+              { id: 'cat-kurtas', store_id: STATIC_STORE_ID, name: 'Kurtas' },
+            ],
+          };
+        }
+        if (
+          method === 'GET' &&
+          url ===
+            `${API_BASE_URL}/brands?store_id=${encodeURIComponent(STATIC_STORE_ID)}`
+        ) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => [
+              {
+                id: 'brand-linen',
+                store_id: STATIC_STORE_ID,
+                name: 'LinenCraft',
+              },
+              {
+                id: 'brand-house',
+                store_id: STATIC_STORE_ID,
+                name: 'HouseBrand',
+              },
+            ],
+          };
+        }
         if (method === 'GET' && url === `${API_BASE_URL}/products/${TEST_PRODUCT_ID}`) {
           return {
             ok: true,
@@ -207,6 +245,8 @@ describe('ProductDetailsScreen, EditProductScreen, and change detection (real AP
             name: body.name,
             category: body.category,
             brand: body.brand,
+            category_id: body.category_id ?? null,
+            brand_id: body.brand_id ?? null,
             hsn_code: body.hsn_code,
             gst_rate: body.gst_rate,
             variants: body.variants.map((v, idx) => ({
@@ -592,6 +632,28 @@ describe('ProductDetailsScreen, EditProductScreen, and change detection (real AP
           .props.onChangeText('3');
       });
 
+      // Change linked category and brand via catalog pickers
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'product-category-selector' })
+          .props.onPress();
+      });
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'catalog-picker-item-cat-kurtas' })
+          .props.onPress();
+      });
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'product-brand-selector' })
+          .props.onPress();
+      });
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'catalog-picker-item-brand-house' })
+          .props.onPress();
+      });
+
       expect(
         tree.root.findByProps({ testID: 'edit-save-button' }).props.disabled,
       ).toBe(false);
@@ -616,6 +678,10 @@ describe('ProductDetailsScreen, EditProductScreen, and change detection (real AP
       const putBody = JSON.parse(putCall?.[1].body) as UpdateProductApiRequest;
       expect(putBody.store_id).toBe(STATIC_STORE_ID);
       expect(putBody.staff_id).toBe(STATIC_STAFF_ID);
+      expect(putBody.category).toBe('Kurtas');
+      expect(putBody.category_id).toBe('cat-kurtas');
+      expect(putBody.brand).toBe('HouseBrand');
+      expect(putBody.brand_id).toBe('brand-house');
       const existingPutVariant = putBody.variants.find(
         v => v.id === 'var-navy-s',
       );
