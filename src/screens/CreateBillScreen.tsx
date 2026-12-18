@@ -28,6 +28,7 @@ import {
   PaymentMethod,
 } from '../types/billing';
 import { sanitizeIntegerInput } from '../utils/variantGrid';
+import { notifyScanError, notifyScanSuccess } from '../utils/scanFeedback';
 import { VariantLabelInfo } from '../utils/whatsappBill';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CreateBill'>;
@@ -150,6 +151,7 @@ export function CreateBillScreen({ navigation, route }: Props) {
 
         if (!match) {
           const msg = `No active variant found for barcode "${trimmed}".`;
+          notifyScanError(msg, 'Barcode Not Found');
           if (fromCamera) {
             setScannerStatus({ message: msg, isError: true });
           } else {
@@ -171,6 +173,12 @@ export function CreateBillScreen({ navigation, route }: Props) {
           return [...prev, { ...foundVariant, qty: 1 }];
         });
 
+        notifyScanSuccess({
+          productName: foundVariant.productName,
+          colour: foundVariant.colour,
+          size: foundVariant.size,
+        });
+
         if (fromCamera) {
           setScannerStatus({
             message: `Added ${foundVariant.productName} (${foundVariant.colour}/${foundVariant.size})`,
@@ -186,6 +194,7 @@ export function CreateBillScreen({ navigation, route }: Props) {
           error instanceof Error
             ? error.message
             : 'Unable to look up barcode right now.';
+        notifyScanError(msg, 'Scan Error');
         if (fromCamera) {
           setScannerStatus({ message: msg, isError: true });
         } else {

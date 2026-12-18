@@ -1,6 +1,8 @@
 import React from 'react';
+import { NativeModules, Vibration } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import Toast from 'react-native-toast-message';
 import { AuthProvider } from '../src/context/AuthContext';
 import { CreateBillScreen } from '../src/screens/CreateBillScreen';
 import { saveAuthSession } from '../src/storage/authStorage';
@@ -422,7 +424,14 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
     }
   }, 15000);
 
-  test('opens 1/3 screen camera scanner on button press, scans barcode, and adds item to bill items', async () => {
+  test('opens 1/3 screen camera scanner on button press, scans barcode, triggers beep/vibrate/toast, and handles unknown barcode', async () => {
+    const playBeepSpy = jest.fn();
+    NativeModules.ScanFeedback = { playBeep: playBeepSpy };
+    const vibrateSpy = jest
+      .spyOn(Vibration, 'vibrate')
+      .mockImplementation(() => {});
+    (Toast.show as jest.Mock).mockClear();
+
     const { navigation, route } = createMockNav();
     let tree!: ReactTestRenderer.ReactTestRenderer;
 
@@ -480,6 +489,14 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
       expect(
         tree.root.findByProps({ testID: 'bill-total' }).props.children,
       ).toBe('₹200');
+      expect(playBeepSpy).toHaveBeenCalledWith(false);
+      expect(vibrateSpy).toHaveBeenCalledWith(70);
+      expect(Toast.show).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'success',
+          text1: 'Scanned',
+        }),
+      );
 
       // Duplicate immediate read within cooldown does not double-add
       await ReactTestRenderer.act(async () => {
@@ -494,6 +511,24 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
         tree.root.findByProps({ testID: `cart-qty-${VARIANT_ID}` }).props
           .children,
       ).toBe(1);
+
+      // Scanning an unknown barcode triggers error beep, vibrate, and error toast
+      await ReactTestRenderer.act(async () => {
+        await camera.props.onReadCode({
+          nativeEvent: {
+            codeStringValue: '9999999999999',
+            codeFormat: 'code-128',
+          },
+        });
+      });
+      expect(playBeepSpy).toHaveBeenCalledWith(true);
+      expect(vibrateSpy).toHaveBeenCalledWith([0, 90, 60, 90]);
+      expect(Toast.show).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'error',
+          text1: 'Barcode Not Found',
+        }),
+      );
 
       // Close camera
       await ReactTestRenderer.act(async () => {
