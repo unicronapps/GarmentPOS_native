@@ -12,11 +12,15 @@ import {
 import { Camera, CameraType, type CodeFormat } from 'react-native-camera-kit';
 
 interface BarcodeScannerPanelProps {
-  height: number;
+  height?: number;
+  isActive?: boolean;
+  showCloseButton?: boolean;
+  testIDPrefix?: string;
+  permissionRationale?: string;
   statusMessage?: string | null;
   statusIsError?: boolean;
   onCodeScanned: (barcode: string) => void;
-  onClose: () => void;
+  onClose?: () => void;
 }
 
 type PermissionState = 'checking' | 'granted' | 'denied' | 'blocked';
@@ -33,6 +37,10 @@ const ALLOWED_BARCODE_TYPES: CodeFormat[] = [
 
 export function BarcodeScannerPanel({
   height,
+  isActive = true,
+  showCloseButton = true,
+  testIDPrefix = 'bill',
+  permissionRationale = 'Allow camera access to scan garment barcodes for billing.',
   statusMessage,
   statusIsError = false,
   onCodeScanned,
@@ -75,8 +83,7 @@ export function BarcodeScannerPanel({
         PermissionsAndroid.PERMISSIONS.CAMERA,
         {
           title: 'Camera Permission',
-          message:
-            'Allow camera access to scan garment barcodes for billing.',
+          message: permissionRationale,
           buttonPositive: 'Allow',
           buttonNegative: 'Cancel',
         },
@@ -96,7 +103,7 @@ export function BarcodeScannerPanel({
         setPermissionState('denied');
       }
     }
-  }, []);
+  }, [permissionRationale]);
 
   useEffect(() => {
     ensureCameraPermission();
@@ -104,16 +111,25 @@ export function BarcodeScannerPanel({
 
   return (
     <View
-      testID="bill-camera-scanner-container"
-      style={[styles.container, { height }]}
+      testID={`${testIDPrefix}-camera-scanner-container`}
+      style={[
+        styles.container,
+        height !== undefined ? { height } : styles.containerFlex,
+      ]}
     >
       {permissionState === 'checking' ? (
-        <View style={styles.centerState} testID="bill-camera-checking">
+        <View
+          style={styles.centerState}
+          testID={`${testIDPrefix}-camera-checking`}
+        >
           <ActivityIndicator color="#FFFFFF" size="small" />
           <Text style={styles.stateText}>Requesting camera permission...</Text>
         </View>
       ) : permissionState !== 'granted' ? (
-        <View style={styles.centerState} testID="bill-camera-permission-denied">
+        <View
+          style={styles.centerState}
+          testID={`${testIDPrefix}-camera-permission-denied`}
+        >
           <Text style={styles.stateTitle}>Camera Permission Required</Text>
           <Text style={styles.stateText}>
             {permissionState === 'blocked'
@@ -122,7 +138,7 @@ export function BarcodeScannerPanel({
           </Text>
           <View style={styles.permissionActions}>
             <Pressable
-              testID="bill-camera-retry-permission"
+              testID={`${testIDPrefix}-camera-retry-permission`}
               style={styles.actionPill}
               onPress={() => {
                 if (permissionState === 'blocked') {
@@ -138,31 +154,40 @@ export function BarcodeScannerPanel({
                   : 'Grant Permission'}
               </Text>
             </Pressable>
+            {showCloseButton && onClose ? (
+              <Pressable
+                testID={`${testIDPrefix}-close-camera-button`}
+                style={[styles.actionPill, styles.closePill]}
+                onPress={onClose}
+              >
+                <Text style={styles.actionPillText}>Close</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+      ) : cameraError ? (
+        <View style={styles.centerState} testID={`${testIDPrefix}-camera-error`}>
+          <Text style={styles.stateTitle}>Camera Unavailable</Text>
+          <Text style={styles.stateText}>{cameraError}</Text>
+          {showCloseButton && onClose ? (
             <Pressable
-              testID="bill-close-camera-button"
+              testID={`${testIDPrefix}-close-camera-button`}
               style={[styles.actionPill, styles.closePill]}
               onPress={onClose}
             >
               <Text style={styles.actionPillText}>Close</Text>
             </Pressable>
-          </View>
+          ) : null}
         </View>
-      ) : cameraError ? (
-        <View style={styles.centerState} testID="bill-camera-error">
-          <Text style={styles.stateTitle}>Camera Unavailable</Text>
-          <Text style={styles.stateText}>{cameraError}</Text>
-          <Pressable
-            testID="bill-close-camera-button"
-            style={[styles.actionPill, styles.closePill]}
-            onPress={onClose}
-          >
-            <Text style={styles.actionPillText}>Close</Text>
-          </Pressable>
+      ) : !isActive ? (
+        <View style={styles.centerState} testID={`${testIDPrefix}-camera-paused`}>
+          <ActivityIndicator color="#FFFFFF" size="small" />
+          <Text style={styles.stateText}>Resuming camera...</Text>
         </View>
       ) : (
         <>
           <Camera
-            testID="bill-camera-scanner"
+            testID={`${testIDPrefix}-camera-scanner`}
             style={StyleSheet.absoluteFill}
             cameraType={CameraType.Back}
             scanBarcode
@@ -188,7 +213,7 @@ export function BarcodeScannerPanel({
 
           <View style={styles.topBar}>
             <Pressable
-              testID="bill-camera-torch-button"
+              testID={`${testIDPrefix}-camera-torch-button`}
               style={styles.overlayButton}
               onPress={() => setTorchOn(prev => !prev)}
             >
@@ -197,17 +222,19 @@ export function BarcodeScannerPanel({
               </Text>
             </Pressable>
 
-            <Pressable
-              testID="bill-close-camera-button"
-              style={[styles.overlayButton, styles.closeButton]}
-              onPress={onClose}
-            >
-              <Text style={styles.overlayButtonText}>✕ Close</Text>
-            </Pressable>
+            {showCloseButton && onClose ? (
+              <Pressable
+                testID={`${testIDPrefix}-close-camera-button`}
+                style={[styles.overlayButton, styles.closeButton]}
+                onPress={onClose}
+              >
+                <Text style={styles.overlayButtonText}>✕ Close</Text>
+              </Pressable>
+            ) : null}
           </View>
 
           <View
-            testID="bill-camera-status"
+            testID={`${testIDPrefix}-camera-status`}
             style={[
               styles.statusPill,
               statusIsError ? styles.statusPillError : null,
@@ -231,6 +258,9 @@ const styles = StyleSheet.create({
     position: 'relative',
     borderBottomWidth: 1,
     borderBottomColor: '#334155',
+  },
+  containerFlex: {
+    flex: 1,
   },
   centerState: {
     flex: 1,

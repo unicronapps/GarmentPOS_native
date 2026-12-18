@@ -15,6 +15,7 @@ import { ReturnDetailsScreen } from '../screens/ReturnDetailsScreen';
 import { BillsScreen } from '../screens/BillsScreen';
 import { CustomerDetailsScreen } from '../screens/CustomerDetailsScreen';
 import { BrandsAndCategoriesScreen } from '../screens/BrandsAndCategoriesScreen';
+import { SearchByBarcodeScreen } from '../screens/SearchByBarcodeScreen';
 import { AuthScreen } from '../screens/AuthScreen';
 import { useAuth } from '../context/AuthContext';
 
@@ -96,6 +97,11 @@ export function RootNavigator() {
             name="BrandsAndCategories"
             component={BrandsAndCategoriesScreen}
             options={{ title: 'Brands & Categories' }}
+          />
+          <Stack.Screen
+            name="SearchByBarcode"
+            component={SearchByBarcodeScreen}
+            options={{ title: 'Search by Barcode' }}
           />
         </>
       ) : (

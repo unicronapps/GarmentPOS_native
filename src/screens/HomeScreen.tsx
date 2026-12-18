@@ -98,17 +98,31 @@ export function HomeScreen({ navigation }: Props) {
         </View>
       </View>
 
-      <Pressable
-        testID="home-manage-catalog-button"
-        style={({ pressed }) => [
-          styles.catalogBar,
-          pressed && styles.buttonPressed,
-        ]}
-        onPress={() => navigation.navigate('BrandsAndCategories')}
-      >
-        <Text style={styles.catalogBarTitle}>Brands & Categories</Text>
-        <Text style={styles.catalogBarAction}>Manage ›</Text>
-      </Pressable>
+      <View style={styles.quickNavRow}>
+        <Pressable
+          testID="home-search-barcode-button"
+          style={({ pressed }) => [
+            styles.quickNavButton,
+            pressed && styles.buttonPressed,
+          ]}
+          onPress={() => navigation.navigate('SearchByBarcode')}
+        >
+          <Text style={styles.quickNavTitle}>Search by Barcode</Text>
+          <Text style={styles.quickNavAction}>Scan ›</Text>
+        </Pressable>
+
+        <Pressable
+          testID="home-manage-catalog-button"
+          style={({ pressed }) => [
+            styles.quickNavButton,
+            pressed && styles.buttonPressed,
+          ]}
+          onPress={() => navigation.navigate('BrandsAndCategories')}
+        >
+          <Text style={styles.quickNavTitle}>Brands &amp; Categories</Text>
+          <Text style={styles.quickNavAction}>Manage ›</Text>
+        </Pressable>
+      </View>
 
       {loading && products.length === 0 ? (
         <View style={styles.centeredBox} testID="home-products-loading">
@@ -215,24 +229,31 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
   },
-  catalogBar: {
+  quickNavRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  quickNavButton: {
+    flex: 1,
     backgroundColor: '#FFFFFF',
     borderColor: '#CBD5E1',
     borderWidth: 1,
     borderRadius: 10,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 6,
   },
-  catalogBarTitle: {
-    fontSize: 14,
+  quickNavTitle: {
+    flex: 1,
+    fontSize: 13,
     fontWeight: '600',
     color: '#0F172A',
   },
-  catalogBarAction: {
-    fontSize: 13,
+  quickNavAction: {
+    fontSize: 12,
     fontWeight: '700',
     color: '#1D4ED8',
   },

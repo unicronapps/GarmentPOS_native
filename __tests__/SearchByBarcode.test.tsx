@@ -1,0 +1,241 @@
+import React from 'react';
+import { NativeModules, Vibration } from 'react-native';
+import ReactTestRenderer from 'react-test-renderer';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import Toast from 'react-native-toast-message';
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { AuthProvider } from '../src/context/AuthContext';
+import { SearchByBarcodeScreen } from '../src/screens/SearchByBarcodeScreen';
+import { RootStackParamList } from '../src/navigation/types';
+import { saveAuthSession } from '../src/storage/authStorage';
+import { API_BASE_URL, STATIC_STORE_ID } from '../src/config/api';
+import { ApiVariantByBarcodeResponse } from '../src/types/product';
+
+type ScreenProps = NativeStackScreenProps<RootStackParamList, 'SearchByBarcode'>;
+
+const PRODUCT_ID = '5e5ecac6-2841-43c6-ad5d-4186ab8dc2a0';
+const VARIANT_ID = 'ad48c885-308f-4d1d-9585-5b46415f73bf';
+
+const variantFixture: ApiVariantByBarcodeResponse = {
+  id: VARIANT_ID,
+  product_id: PRODUCT_ID,
+  store_id: STATIC_STORE_ID,
+  size: 'M',
+  colour: 'Black',
+  barcode: '8901234567890',
+  mrp: '499.00',
+  selling_price: '399.00',
+  stock_qty: 18,
+  low_stock_level: 3,
+  is_active: true,
+  product_name: "Men's Crew Neck T-Shirt",
+  category: 'T-Shirts',
+  brand: 'HouseBrand',
+  gst_rate: '5.00',
+};
+
+function createMockNavigation() {
+  const navigateSpy = jest.fn();
+  const listeners: Record<string, Array<() => void>> = {};
+  return {
+    navigateSpy,
+    navigation: {
+      navigate: navigateSpy,
+      goBack: jest.fn(),
+      addListener: jest.fn((event: string, cb: () => void) => {
+        listeners[event] = listeners[event] ?? [];
+        listeners[event].push(cb);
+        return () => {
+          listeners[event] = (listeners[event] ?? []).filter(fn => fn !== cb);
+        };
+      }),
+    } as unknown as ScreenProps['navigation'],
+    route: {
+      key: 'SearchByBarcode-1',
+      name: 'SearchByBarcode',
+      params: undefined,
+    } as ScreenProps['route'],
+    emitFocus() {
+      (listeners.focus ?? []).forEach(cb => cb());
+    },
+  };
+}
+
+describe('SearchByBarcodeScreen', () => {
+  beforeEach(async () => {
+    jest.restoreAllMocks();
+    await AsyncStorage.clear();
+    await saveAuthSession({
+      storeName: 'Urban Threads POS',
+      storeId: STATIC_STORE_ID,
+      phoneNumber: '9876543210',
+      accessToken: 'search-token',
+      validPlan: 'PRO',
+      validUpto: '2027-12-31',
+    });
+
+    (globalThis as { fetch?: unknown }).fetch = jest.fn(
+      async (input: string | URL) => {
+        const url = String(input);
+        if (
+          url ===
+          `${API_BASE_URL}/products/variants/by-barcode?store_id=${encodeURIComponent(STATIC_STORE_ID)}&barcode=8901234567890`
+        ) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => variantFixture,
+          };
+        }
+
+        return {
+          ok: false,
+          status: 404,
+          text: async () => JSON.stringify({ detail: 'Variant not found' }),
+        };
+      },
+    );
+  });
+
+  test('opens camera by default and navigates to ProductDetails on camera scan', async () => {
+    const playBeepSpy = jest.fn();
+    NativeModules.ScanFeedback = { playBeep: playBeepSpy };
+    const vibrateSpy = jest
+      .spyOn(Vibration, 'vibrate')
+      .mockImplementation(() => {});
+    (Toast.show as jest.Mock).mockClear();
+
+    const { navigation, route, navigateSpy } = createMockNavigation();
+    const fetchMock = (globalThis as unknown as { fetch: jest.Mock }).fetch;
+    let tree!: ReactTestRenderer.ReactTestRenderer;
+
+    try {
+      await ReactTestRenderer.act(async () => {
+        tree = ReactTestRenderer.create(
+          <AuthProvider>
+            <SearchByBarcodeScreen navigation={navigation} route={route} />
+          </AuthProvider>,
+        );
+      });
+
+      const camera = tree.root.findByProps({
+        testID: 'search-camera-scanner',
+      });
+      expect(camera.props.scanBarcode).toBe(true);
+      expect(
+        tree.root.findByProps({ testID: 'barcode-search-input' }),
+      ).toBeTruthy();
+
+      await ReactTestRenderer.act(async () => {
+        await camera.props.onReadCode({
+          nativeEvent: {
+            codeStringValue: '8901234567890',
+            codeFormat: 'code-128',
+          },
+        });
+      });
+
+      expect(fetchMock).toHaveBeenCalledWith(
+        `${API_BASE_URL}/products/variants/by-barcode?store_id=${encodeURIComponent(STATIC_STORE_ID)}&barcode=8901234567890`,
+        expect.objectContaining({
+          method: 'GET',
+          headers: expect.objectContaining({
+            Authorization: 'Bearer search-token',
+          }),
+        }),
+      );
+      expect(playBeepSpy).toHaveBeenCalledWith(false);
+      expect(vibrateSpy).toHaveBeenCalledWith(70);
+      expect(Toast.show).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'success',
+          text1: 'Scanned',
+        }),
+      );
+      expect(navigateSpy).toHaveBeenCalledWith('ProductDetails', {
+        productId: PRODUCT_ID,
+      });
+    } finally {
+      await ReactTestRenderer.act(async () => {
+        tree?.unmount();
+      });
+    }
+  });
+
+  test('supports manual barcode textbox search, validates empty/404 barcodes, and navigates on match', async () => {
+    const playBeepSpy = jest.fn();
+    NativeModules.ScanFeedback = { playBeep: playBeepSpy };
+    const vibrateSpy = jest
+      .spyOn(Vibration, 'vibrate')
+      .mockImplementation(() => {});
+    (Toast.show as jest.Mock).mockClear();
+
+    const { navigation, route, navigateSpy } = createMockNavigation();
+    let tree!: ReactTestRenderer.ReactTestRenderer;
+
+    try {
+      await ReactTestRenderer.act(async () => {
+        tree = ReactTestRenderer.create(
+          <AuthProvider>
+            <SearchByBarcodeScreen navigation={navigation} route={route} />
+          </AuthProvider>,
+        );
+      });
+
+      // Empty submit validation
+      await ReactTestRenderer.act(async () => {
+        await tree.root
+          .findByProps({ testID: 'barcode-search-button' })
+          .props.onPress();
+      });
+      expect(
+        tree.root.findByProps({ testID: 'barcode-search-error' }),
+      ).toBeTruthy();
+      expect(navigateSpy).not.toHaveBeenCalled();
+
+      // Unknown barcode -> 404 + error feedback
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'barcode-search-input' })
+          .props.onChangeText('0000000000');
+      });
+      await ReactTestRenderer.act(async () => {
+        await tree.root
+          .findByProps({ testID: 'barcode-search-button' })
+          .props.onPress();
+      });
+      expect(
+        tree.root.findByProps({ testID: 'barcode-search-error' }).props
+          .children,
+      ).toContain('No product found');
+      expect(playBeepSpy).toHaveBeenCalledWith(true);
+      expect(vibrateSpy).toHaveBeenCalledWith([0, 90, 60, 90]);
+      expect(Toast.show).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'error',
+          text1: 'Barcode Not Found',
+        }),
+      );
+      expect(navigateSpy).not.toHaveBeenCalled();
+
+      // Valid barcode -> opens ProductDetails
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'barcode-search-input' })
+          .props.onChangeText(' 8901234567890 ');
+      });
+      await ReactTestRenderer.act(async () => {
+        await tree.root
+          .findByProps({ testID: 'barcode-search-button' })
+          .props.onPress();
+      });
+      expect(navigateSpy).toHaveBeenCalledWith('ProductDetails', {
+        productId: PRODUCT_ID,
+      });
+    } finally {
+      await ReactTestRenderer.act(async () => {
+        tree?.unmount();
+      });
+    }
+  });
+});

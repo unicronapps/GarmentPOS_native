@@ -1,0 +1,45 @@
+@baseUrl = http://192.168.29.47:8000
+@variantId = 651eb611-b7fe-4845-bd46-579c69826255
+@otherBarcodeId = 00000000-0000-0000-0000-000000000000
+@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdGFmZl9pZCI6ImQ4MTlkOTAyLTRlZGYtNDYxNS04M2Q4LWE0YzMxMDdiZTAyYSIsInN0b3JlX2lkIjoiMDM0YjAwYTYtNTU5NS00NjQ3LTg2NWItY2I4M2E0ODJlZmJjIiwicm9sZSI6InNlbGxlciIsInN0b3JlX25hbWUiOiJEZW1vIDEgR2FybWVudCBTdG9yZSIsImlhdCI6MTc5NzU3MDY1NywiZXhwIjoxNzk3NjEzODU3fQ.Cwbpt6dlL5jdTraZRwuFQdewlErOmYcKjP0M4nfn8gE
+
+### Search variant by barcode (POS scan-to-add-item lookup).
+### Tries variants.barcode first, then falls back to variant_other_barcodes.
+### Returns the variant joined with its parent product's name/category/brand/gst_rate.
+GET {{baseUrl}}/products/variants/by-barcode?barcode=8901234567890
+Authorization: Bearer {{token}}
+
+### List other (manufacturer) barcodes for a variant
+GET {{baseUrl}}/products/variants/{{variantId}}/other-barcodes
+Authorization: Bearer {{token}}
+
+### Add an other barcode for a variant
+POST {{baseUrl}}/products/variants/{{variantId}}/other-barcodes
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "barcode": "1234567890123"
+}
+
+# response
+# {
+#   "id": "a9a5e0ba-637a-43fb-8d96-5816c56aea9d",
+#   "store_id": "034b00a6-5595-4647-865b-cb83a482efbc",
+#   "variant_id": "651eb611-b7fe-4845-bd46-579c69826255",
+#   "barcode": "1234567890123",
+#   "created_at": "2026-12-18T13:05:15.243Z"
+# }
+
+### Update an other barcode
+PUT {{baseUrl}}/products/other-barcodes/{{otherBarcodeId}}
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "barcode": "1234567890124"
+}
+
+### Delete an other barcode
+DELETE {{baseUrl}}/products/other-barcodes/{{otherBarcodeId}}
+Authorization: Bearer {{token}}

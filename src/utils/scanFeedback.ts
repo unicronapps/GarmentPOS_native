@@ -32,13 +32,14 @@ export function notifyScanSuccess(item: {
   productName: string;
   colour: string;
   size: string;
+  actionLabel?: string;
 }): void {
   playScanBeep(false);
   triggerScanVibration(false);
   Toast.show({
     type: 'success',
     text1: 'Scanned',
-    text2: `${item.productName} (${item.colour}/${item.size}) added to bill`,
+    text2: `${item.productName} (${item.colour}/${item.size}) ${item.actionLabel ?? 'added to bill'}`,
     position: 'top',
     visibilityTime: 2000,
   });
