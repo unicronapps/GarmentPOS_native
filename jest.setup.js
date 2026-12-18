@@ -11,6 +11,18 @@ jest.mock(
   () => require('react-native-safe-area-context/jest/mock').default,
 );
 
+jest.mock('react-native-camera-kit', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  const Camera = React.forwardRef((props, _ref) =>
+    React.createElement(View, props),
+  );
+  return {
+    Camera,
+    CameraType: { Front: 'front', Back: 'back' },
+  };
+});
+
 global.fetch = jest.fn(async () => ({
   ok: true,
   status: 200,

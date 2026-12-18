@@ -8,10 +8,12 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { BarcodeScannerPanel } from '../components/billing/BarcodeScannerPanel';
 import { STATIC_STAFF_ID, STATIC_STORE_ID } from '../config/api';
 import { useAuth } from '../context/AuthContext';
 import { RootStackParamList } from '../navigation/types';
@@ -53,7 +55,17 @@ export function CreateBillScreen({ navigation, route }: Props) {
   );
   const indexLoadedRef = useRef(false);
   const submitLockRef = useRef(false);
+  const scanInFlightRef = useRef(false);
+  const lastScanRef = useRef<{ code: string; at: number } | null>(null);
 
+  const { height: windowHeight } = useWindowDimensions();
+  const scannerHeight = Math.max(180, Math.round(windowHeight / 3));
+
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [scannerStatus, setScannerStatus] = useState<{
+    message: string;
+    isError: boolean;
+  } | null>(null);
   const [barcodeInput, setBarcodeInput] = useState('');
   const [barcodeError, setBarcodeError] = useState<string | null>(null);
   const [isLookingUpBarcode, setIsLookingUpBarcode] = useState(false);
@@ -100,51 +112,109 @@ export function CreateBillScreen({ navigation, route }: Props) {
     });
   }, [refreshBarcodeIndex]);
 
-  const handleAddBarcode = async () => {
-    const trimmed = barcodeInput.trim();
-    if (!trimmed) {
-      setBarcodeError('Enter or scan a barcode first.');
-      return;
-    }
-
-    setBarcodeError(null);
-    setIsLookingUpBarcode(true);
-    try {
-      let match = barcodeIndexRef.current.get(trimmed);
-      if (!match) {
-        const freshIndex = await refreshBarcodeIndex();
-        match = freshIndex.get(trimmed);
-      }
-
-      if (!match) {
-        setBarcodeError(`No active variant found for barcode "${trimmed}".`);
+  const addBarcodeToCart = useCallback(
+    async (rawBarcode: string, fromCamera: boolean) => {
+      const trimmed = rawBarcode.trim();
+      if (!trimmed) {
+        if (!fromCamera) {
+          setBarcodeError('Enter or scan a barcode first.');
+        }
         return;
       }
 
-      const foundVariant = match;
-      setCartItems(prev => {
-        const existingIdx = prev.findIndex(
-          item => item.variantId === foundVariant.variantId,
-        );
-        if (existingIdx >= 0) {
-          return prev.map((item, idx) =>
-            idx === existingIdx ? { ...item, qty: item.qty + 1 } : item,
-          );
+      if (fromCamera) {
+        if (scanInFlightRef.current) {
+          return;
         }
-        return [...prev, { ...foundVariant, qty: 1 }];
-      });
-      setBarcodeInput('');
-      setSubmitError(null);
-    } catch (error) {
-      setBarcodeError(
-        error instanceof Error
-          ? error.message
-          : 'Unable to look up barcode right now.',
-      );
-    } finally {
-      setIsLookingUpBarcode(false);
-    }
+        const now = Date.now();
+        if (
+          lastScanRef.current &&
+          lastScanRef.current.code === trimmed &&
+          now - lastScanRef.current.at < 2000
+        ) {
+          return;
+        }
+        lastScanRef.current = { code: trimmed, at: now };
+        scanInFlightRef.current = true;
+      } else {
+        setBarcodeError(null);
+        setIsLookingUpBarcode(true);
+      }
+
+      try {
+        let match = barcodeIndexRef.current.get(trimmed);
+        if (!match) {
+          const freshIndex = await refreshBarcodeIndex();
+          match = freshIndex.get(trimmed);
+        }
+
+        if (!match) {
+          const msg = `No active variant found for barcode "${trimmed}".`;
+          if (fromCamera) {
+            setScannerStatus({ message: msg, isError: true });
+          } else {
+            setBarcodeError(msg);
+          }
+          return;
+        }
+
+        const foundVariant = match;
+        setCartItems(prev => {
+          const existingIdx = prev.findIndex(
+            item => item.variantId === foundVariant.variantId,
+          );
+          if (existingIdx >= 0) {
+            return prev.map((item, idx) =>
+              idx === existingIdx ? { ...item, qty: item.qty + 1 } : item,
+            );
+          }
+          return [...prev, { ...foundVariant, qty: 1 }];
+        });
+
+        if (fromCamera) {
+          setScannerStatus({
+            message: `Added ${foundVariant.productName} (${foundVariant.colour}/${foundVariant.size})`,
+            isError: false,
+          });
+        } else {
+          setBarcodeInput('');
+        }
+        setBarcodeError(null);
+        setSubmitError(null);
+      } catch (error) {
+        const msg =
+          error instanceof Error
+            ? error.message
+            : 'Unable to look up barcode right now.';
+        if (fromCamera) {
+          setScannerStatus({ message: msg, isError: true });
+        } else {
+          setBarcodeError(msg);
+        }
+      } finally {
+        if (fromCamera) {
+          scanInFlightRef.current = false;
+        } else {
+          setIsLookingUpBarcode(false);
+        }
+      }
+    },
+    [refreshBarcodeIndex],
+  );
+
+  const handleAddBarcode = () => {
+    addBarcodeToCart(barcodeInput, false);
   };
+
+  const handleCameraCodeScanned = useCallback(
+    (code: string) => {
+      if (isSubmitting) {
+        return;
+      }
+      addBarcodeToCart(code, true);
+    },
+    [addBarcodeToCart, isSubmitting],
+  );
 
   const handleAdjustQty = (variantId: string, delta: number) => {
     setCartItems(prev =>
@@ -381,6 +451,19 @@ export function CreateBillScreen({ navigation, route }: Props) {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
+      {isScannerOpen ? (
+        <BarcodeScannerPanel
+          height={scannerHeight}
+          statusMessage={scannerStatus?.message}
+          statusIsError={scannerStatus?.isError}
+          onCodeScanned={handleCameraCodeScanned}
+          onClose={() => {
+            setIsScannerOpen(false);
+            setScannerStatus(null);
+          }}
+        />
+      ) : null}
+
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -412,14 +495,38 @@ export function CreateBillScreen({ navigation, route }: Props) {
           <View style={styles.card}>
             <View style={styles.sectionHeaderRow}>
               <Text style={styles.sectionTitle}>Add Item by Barcode</Text>
-              <Pressable
-                testID="bill-refresh-catalog-button"
-                onPress={() => {
-                  refreshBarcodeIndex().catch(() => {});
-                }}
-              >
-                <Text style={styles.linkText}>Refresh</Text>
-              </Pressable>
+              <View style={styles.headerActionGroup}>
+                <Pressable
+                  testID="bill-scan-camera-button"
+                  disabled={isSubmitting}
+                  style={({ pressed }) => [
+                    styles.scanToggleButton,
+                    isScannerOpen && styles.scanToggleButtonActive,
+                    pressed && styles.pressed,
+                  ]}
+                  onPress={() => {
+                    setScannerStatus(null);
+                    setIsScannerOpen(prev => !prev);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.scanToggleButtonText,
+                      isScannerOpen && styles.scanToggleButtonTextActive,
+                    ]}
+                  >
+                    {isScannerOpen ? 'Close Camera' : 'Scan with Camera'}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  testID="bill-refresh-catalog-button"
+                  onPress={() => {
+                    refreshBarcodeIndex().catch(() => {});
+                  }}
+                >
+                  <Text style={styles.linkText}>Refresh</Text>
+                </Pressable>
+              </View>
             </View>
 
             <View style={styles.inlineRow}>
@@ -810,6 +917,32 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
+  },
+  headerActionGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  scanToggleButton: {
+    backgroundColor: '#EFF6FF',
+    borderColor: '#BFDBFE',
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  scanToggleButtonActive: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA',
+  },
+  scanToggleButtonText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#1D4ED8',
+  },
+  scanToggleButtonTextActive: {
+    color: '#DC2626',
   },
   sectionTitle: {
     fontSize: 16,

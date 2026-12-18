@@ -421,4 +421,93 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
       });
     }
   }, 15000);
+
+  test('opens 1/3 screen camera scanner on button press, scans barcode, and adds item to bill items', async () => {
+    const { navigation, route } = createMockNav();
+    let tree!: ReactTestRenderer.ReactTestRenderer;
+
+    try {
+      await ReactTestRenderer.act(async () => {
+        tree = ReactTestRenderer.create(
+          <AuthProvider>
+            <CreateBillScreen navigation={navigation} route={route} />
+          </AuthProvider>,
+        );
+      });
+
+      // Initially camera scanner is closed
+      expect(
+        tree.root.findAllByProps({ testID: 'bill-camera-scanner-container' }),
+      ).toHaveLength(0);
+
+      // Tap "Scan with Camera"
+      await ReactTestRenderer.act(async () => {
+        await tree.root
+          .findByProps({ testID: 'bill-scan-camera-button' })
+          .props.onPress();
+      });
+
+      const container = tree.root.findByProps({
+        testID: 'bill-camera-scanner-container',
+      });
+      expect(container).toBeTruthy();
+      expect(container.props.style).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ height: expect.any(Number) }),
+        ]),
+      );
+
+      const camera = tree.root.findByProps({ testID: 'bill-camera-scanner' });
+      expect(camera.props.scanBarcode).toBe(true);
+
+      // Simulate reading barcode via camera
+      await ReactTestRenderer.act(async () => {
+        await camera.props.onReadCode({
+          nativeEvent: {
+            codeStringValue: '8901234567890',
+            codeFormat: 'code-128',
+          },
+        });
+      });
+
+      expect(
+        tree.root.findByProps({ testID: `cart-item-${VARIANT_ID}` }),
+      ).toBeTruthy();
+      expect(
+        tree.root.findByProps({ testID: `cart-qty-${VARIANT_ID}` }).props
+          .children,
+      ).toBe(1);
+      expect(
+        tree.root.findByProps({ testID: 'bill-total' }).props.children,
+      ).toBe('₹200');
+
+      // Duplicate immediate read within cooldown does not double-add
+      await ReactTestRenderer.act(async () => {
+        await camera.props.onReadCode({
+          nativeEvent: {
+            codeStringValue: '8901234567890',
+            codeFormat: 'code-128',
+          },
+        });
+      });
+      expect(
+        tree.root.findByProps({ testID: `cart-qty-${VARIANT_ID}` }).props
+          .children,
+      ).toBe(1);
+
+      // Close camera
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'bill-close-camera-button' })
+          .props.onPress();
+      });
+      expect(
+        tree.root.findAllByProps({ testID: 'bill-camera-scanner-container' }),
+      ).toHaveLength(0);
+    } finally {
+      await ReactTestRenderer.act(async () => {
+        tree?.unmount();
+      });
+    }
+  }, 15000);
 });
