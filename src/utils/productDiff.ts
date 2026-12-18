@@ -30,6 +30,7 @@ export interface ProductDiffFormInput {
   photosByColour: Record<string, string>;
   cells: Record<string, VariantCellState>;
   getOrCreateImageId: (colourKey: string) => string;
+  staffId?: string;
 }
 
 export interface ProductDiffResult {
@@ -294,7 +295,7 @@ export function computeProductUpdateDiff(
 
   const apiPayload: UpdateProductApiRequest = {
     store_id: storeId,
-    staff_id: STATIC_STAFF_ID,
+    staff_id: input.staffId ?? STATIC_STAFF_ID,
     name: nextName,
     category: nextCategory,
     brand: nextBrand,

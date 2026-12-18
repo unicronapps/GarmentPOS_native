@@ -89,6 +89,8 @@ const saleDetailFixture: SaleRecord = {
       created_at: '2026-12-13T12:00:00.000Z',
     },
   ],
+  points_redeemed: 6,
+  points_earned: 17,
 };
 
 const loyaltyEntriesFixture: LoyaltyEntryRecord[] = [
@@ -427,6 +429,17 @@ describe('BillsScreen and CustomersScreen', () => {
       expect(
         tree.root.findByProps({ testID: 'bill-detail-total' }).props.children,
       ).toBe('₹500');
+      expect(
+        tree.root.findByProps({ testID: 'bill-detail-points-redeemed' }).props
+          .children,
+      ).toBe('-6 pts');
+      expect(
+        tree.root.findByProps({ testID: 'bill-points-earned-card' }),
+      ).toBeTruthy();
+      expect(
+        tree.root.findByProps({ testID: 'bill-detail-points-earned' }).props
+          .children,
+      ).toBe('+17 pts');
       expect(tree.root.findByProps({ testID: 'whatsapp-icon' })).toBeTruthy();
 
       await ReactTestRenderer.act(async () => {
@@ -442,6 +455,8 @@ describe('BillsScreen and CustomersScreen', () => {
       expect(decoded).toContain('Bill #102');
       expect(decoded).toContain('Ramesh Kumar (9876543210)');
       expect(decoded).toContain('₹500');
+      expect(decoded).toContain('Points Redeemed: -6 pts');
+      expect(decoded).toContain('Points Earned: +17 pts');
     } finally {
       await ReactTestRenderer.act(async () => {
         tree?.unmount();

@@ -360,18 +360,36 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
           .disabled,
       ).toBe(true);
 
+      // Choose reason from dropdown ("Size issue")
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'return-reason-selector' })
+          .props.onPress();
+      });
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'return-reason-option-size-issue' })
+          .props.onPress();
+      });
+
+      // Clicking Process Return asks for refund type in modal
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'submit-return-button' })
+          .props.onPress();
+      });
+      expect(
+        tree.root.findByProps({ testID: 'return-refund-modal' }),
+      ).toBeTruthy();
+
       await ReactTestRenderer.act(async () => {
         tree.root
           .findByProps({ testID: 'return-method-cash' })
           .props.onPress();
-        tree.root
-          .findByProps({ testID: 'return-reason-input' })
-          .props.onChangeText('size issue');
       });
-
       await ReactTestRenderer.act(async () => {
         await tree.root
-          .findByProps({ testID: 'submit-return-button' })
+          .findByProps({ testID: 'return-refund-confirm' })
           .props.onPress();
       });
 
@@ -386,7 +404,7 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
         store_id: STATIC_STORE_ID,
         staff_id: STATIC_STAFF_ID,
         sale_id: SALE_ID,
-        reason: 'size issue',
+        reason: 'Size issue',
         refund_method: 'cash',
         items: [{ sale_item_id: SALE_ITEM_ID, qty: 1, refund_amount: 399 }],
       });
@@ -432,16 +450,28 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
           .findByProps({ testID: `return-inc-${SALE_ITEM_ID}` })
           .props.onPress();
         returnTree.root
-          .findByProps({ testID: 'return-method-points' })
+          .findByProps({ testID: 'return-reason-selector' })
           .props.onPress();
+      });
+      await ReactTestRenderer.act(async () => {
         returnTree.root
-          .findByProps({ testID: 'return-reason-input' })
-          .props.onChangeText('customer prefers store credit');
+          .findByProps({ testID: 'return-reason-option-store-credit' })
+          .props.onPress();
       });
 
       await ReactTestRenderer.act(async () => {
-        await returnTree.root
+        returnTree.root
           .findByProps({ testID: 'submit-return-and-exchange-button' })
+          .props.onPress();
+      });
+      await ReactTestRenderer.act(async () => {
+        returnTree.root
+          .findByProps({ testID: 'return-method-points' })
+          .props.onPress();
+      });
+      await ReactTestRenderer.act(async () => {
+        await returnTree.root
+          .findByProps({ testID: 'return-refund-confirm' })
           .props.onPress();
       });
 

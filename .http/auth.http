@@ -1,0 +1,74 @@
+@baseUrl = http://192.168.29.47:8000
+
+
+### sending exisitng phone number
+POST {{baseUrl}}/auth/send-otp
+Content-Type: application/json
+
+{
+  "phone": "9876543210"
+}
+
+# response 200 OK
+# {
+#   "message": "OTP sent"
+# }
+
+### send-otp with an unknown phone - expect 404
+POST {{baseUrl}}/auth/send-otp
+Content-Type: application/json
+
+{
+  "phone": "0000000000"
+}
+
+resonse 404
+{
+  "error": "No staff found with this phone number"
+}
+
+### Step 2: Staff verifies the OTP ("1234" for now) and receives a JWT
+### (valid 12h) scoped to that staff's store, plus the staff's public info.
+POST {{baseUrl}}/auth/verify-otp
+Content-Type: application/json
+
+{
+  "phone": "9876543210",
+  "otp": "1234"
+}
+
+
+# RESPONSE 200 OK
+# {
+#   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdGFmZl9pZCI6ImQ4MTlkOTAyLTRlZGYtNDYxNS04M2Q4LWE0YzMxMDdiZTAyYSIsInN0b3JlX2lkIjoiMDM0YjAwYTYtNTU5NS00NjQ3LTg2NWItY2I4M2E0ODJlZmJjIiwicm9sZSI6InNlbGxlciIsInN0b3JlX25hbWUiOiJEZW1vIDEgR2FybWVudCBTdG9yZSIsImlhdCI6MTc5NzQ4NTA2MywiZXhwIjoxNzk3NTI4MjYzfQ.i9RWdjTntYt0b9_jLjNafsBl24TUgOlbLeG4Z8rixAo",
+#   "staff": {
+#     "id": "d819d902-4edf-4615-83d8-a4c3107be02a",
+#     "store_id": "034b00a6-5595-4647-865b-cb83a482efbc",
+#     "name": "Ramesh Kumar",
+#     "phone": "9876543210",
+#     "role": "seller"
+#   },
+#   "store": {
+#     "id": "034b00a6-5595-4647-865b-cb83a482efbc",
+#     "name": "Demo 1 Garment Store",
+#     "subdomain": "demo-garmentss",
+#     "phone": "8888888888",
+#     "address": "123 Market Street",
+#     "gstin": "22AAAAA0000A1Z5",
+#     "upi_id": "demo@upi",
+#     "points_per_100": "1.00",
+#     "rupees_per_point": "0.50",
+#     "next_bill_no": "1",
+#     "created_at": "2026-12-17T05:00:25.663Z"
+#   }
+# }
+
+
+### verify-otp with the wrong OTP - expect 401
+POST {{baseUrl}}/auth/verify-otp
+Content-Type: application/json
+
+{
+  "phone": "9999999999",
+  "otp": "0000"
+}

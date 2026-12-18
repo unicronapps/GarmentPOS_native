@@ -79,7 +79,13 @@ export function buildWhatsAppBillMessage(params: {
   if (Number(sale.tax ?? 0) > 0) {
     lines.push(`Tax: ${formatMoney(sale.tax)}`);
   }
+  if (Number(sale.points_redeemed ?? 0) > 0) {
+    lines.push(`Points Redeemed: -${Number(sale.points_redeemed)} pts`);
+  }
   lines.push(`*Total: ${formatMoney(sale.total)}*`);
+  if (Number(sale.points_earned ?? 0) > 0) {
+    lines.push(`Points Earned: +${Number(sale.points_earned)} pts`);
+  }
 
   const payments = sale.payments ?? [];
   if (payments.length > 0) {

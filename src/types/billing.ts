@@ -84,6 +84,8 @@ export interface SaleRecord {
   created_at: string;
   items?: SaleItemRecord[];
   payments?: SalePaymentRecord[];
+  points_redeemed?: number | string;
+  points_earned?: number | string;
 }
 
 export interface BillCartItem {

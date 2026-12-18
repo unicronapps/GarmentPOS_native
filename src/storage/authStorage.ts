@@ -1,7 +1,33 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { TenantAuthData } from '../types/auth';
+import { StaffProfile, StoreProfile, TenantAuthData } from '../types/auth';
 
 export const AUTH_STORAGE_KEY = '@garment_pos/auth_session';
+
+function isValidStaffProfile(value: unknown): value is StaffProfile {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.id === 'string' &&
+    typeof candidate.store_id === 'string' &&
+    typeof candidate.name === 'string' &&
+    typeof candidate.phone === 'string' &&
+    typeof candidate.role === 'string'
+  );
+}
+
+function isValidStoreProfile(value: unknown): value is StoreProfile {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.id === 'string' &&
+    typeof candidate.name === 'string' &&
+    typeof candidate.phone === 'string'
+  );
+}
 
 function isValidTenantAuthData(value: unknown): value is TenantAuthData {
   if (!value || typeof value !== 'object') {
@@ -9,7 +35,7 @@ function isValidTenantAuthData(value: unknown): value is TenantAuthData {
   }
 
   const candidate = value as Record<string, unknown>;
-  return (
+  const baseValid =
     typeof candidate.storeName === 'string' &&
     typeof candidate.storeId === 'string' &&
     typeof candidate.phoneNumber === 'string' &&
@@ -17,8 +43,29 @@ function isValidTenantAuthData(value: unknown): value is TenantAuthData {
     candidate.accessToken.length > 0 &&
     (typeof candidate.validPlan === 'string' ||
       typeof candidate.validPlan === 'boolean') &&
-    typeof candidate.validUpto === 'string'
-  );
+    typeof candidate.validUpto === 'string';
+
+  if (!baseValid) {
+    return false;
+  }
+
+  if (
+    candidate.staff !== undefined &&
+    candidate.staff !== null &&
+    !isValidStaffProfile(candidate.staff)
+  ) {
+    return false;
+  }
+
+  if (
+    candidate.store !== undefined &&
+    candidate.store !== null &&
+    !isValidStoreProfile(candidate.store)
+  ) {
+    return false;
+  }
+
+  return true;
 }
 
 export async function saveAuthSession(data: TenantAuthData): Promise<void> {
@@ -29,6 +76,8 @@ export async function saveAuthSession(data: TenantAuthData): Promise<void> {
     accessToken: data.accessToken,
     validPlan: data.validPlan,
     validUpto: data.validUpto,
+    ...(data.staff !== undefined ? { staff: data.staff } : {}),
+    ...(data.store !== undefined ? { store: data.store } : {}),
   };
   await AsyncStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(payload));
 }
@@ -53,6 +102,8 @@ export async function loadAuthSession(): Promise<TenantAuthData | null> {
       accessToken: parsed.accessToken,
       validPlan: parsed.validPlan,
       validUpto: parsed.validUpto,
+      ...(parsed.staff !== undefined ? { staff: parsed.staff } : {}),
+      ...(parsed.store !== undefined ? { store: parsed.store } : {}),
     };
   } catch {
     return null;

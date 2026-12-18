@@ -1,43 +1,96 @@
-import { STATIC_STORE_ID } from '../config/api';
-import { LoginCredentials, TenantAuthData } from '../types/auth';
+import { API_BASE_URL } from '../config/api';
+import {
+  SendOtpResponse,
+  TenantAuthData,
+  VerifyOtpResponse,
+} from '../types/auth';
+import { buildApiHeaders, extractApiErrorMessage } from './apiHelpers';
 
-export const DEMO_CREDENTIALS: Required<LoginCredentials> = {
-  phoneNumber: '9876543210',
-  password: '1234',
-  storeName: 'Urban Threads POS',
-};
-
-function getOneYearFromTodayIsoDate(): string {
-  const expiry = new Date();
-  expiry.setFullYear(expiry.getFullYear() + 1);
-  return expiry.toISOString().split('T')[0];
-}
-
-export async function dummySignIn(
-  credentials: LoginCredentials,
-): Promise<TenantAuthData> {
-  const normalizedPhone = credentials.phoneNumber.trim();
-  const normalizedPassword = credentials.password.trim();
-
-  if (normalizedPhone.replace(/\D/g, '').length < 10) {
+function validatePhone(phone: string): string {
+  const normalized = phone.trim();
+  if (normalized.replace(/\D/g, '').length < 10) {
     throw new Error('Please enter a valid 10-digit phone number.');
   }
+  return normalized;
+}
 
-  if (normalizedPassword.length < 4) {
-    throw new Error('PIN / password must be at least 4 characters.');
+function resolveTokenExpiryIso(token: string): string {
+  try {
+    const parts = token.split('.');
+    const atobFn = (
+      globalThis as unknown as { atob?: (data: string) => string }
+    ).atob;
+    if (parts.length === 3 && typeof atobFn === 'function') {
+      const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64.padEnd(
+        base64.length + ((4 - (base64.length % 4)) % 4),
+        '=',
+      );
+      const decoded = JSON.parse(atobFn(padded)) as { exp?: number };
+      if (typeof decoded.exp === 'number' && Number.isFinite(decoded.exp)) {
+        return new Date(decoded.exp * 1000).toISOString();
+      }
+    }
+  } catch {
+    // Non-JWT or unavailable base64 decoder falls back to 12h session window.
   }
 
-  const digitsOnly = normalizedPhone.replace(/\D/g, '');
-  const storeSuffix = digitsOnly.slice(-4).padStart(4, '0');
-  const resolvedStoreName =
-    credentials.storeName?.trim() || DEMO_CREDENTIALS.storeName;
+  return new Date(Date.now() + 12 * 60 * 60 * 1000).toISOString();
+}
+
+export async function sendOtp(phoneNumber: string): Promise<SendOtpResponse> {
+  const phone = validatePhone(phoneNumber);
+
+  const response = await fetch(`${API_BASE_URL}/auth/send-otp`, {
+    method: 'POST',
+    headers: buildApiHeaders(null, true),
+    body: JSON.stringify({ phone }),
+  });
+
+  if (!response.ok) {
+    throw new Error(await extractApiErrorMessage(response));
+  }
+
+  try {
+    return (await response.json()) as SendOtpResponse;
+  } catch {
+    return { message: 'OTP sent' };
+  }
+}
+
+export async function verifyOtp(
+  phoneNumber: string,
+  otp: string,
+): Promise<TenantAuthData> {
+  const phone = validatePhone(phoneNumber);
+  const trimmedOtp = otp.trim();
+  if (trimmedOtp.length < 4) {
+    throw new Error('Please enter the 4-digit OTP.');
+  }
+
+  const response = await fetch(`${API_BASE_URL}/auth/verify-otp`, {
+    method: 'POST',
+    headers: buildApiHeaders(null, true),
+    body: JSON.stringify({ phone, otp: trimmedOtp }),
+  });
+
+  if (!response.ok) {
+    throw new Error(await extractApiErrorMessage(response));
+  }
+
+  const payload = (await response.json()) as Partial<VerifyOtpResponse>;
+  if (!payload.token || !payload.staff || !payload.store) {
+    throw new Error('Invalid authentication response from server.');
+  }
 
   return {
-    storeName: resolvedStoreName,
-    storeId: STATIC_STORE_ID,
-    phoneNumber: normalizedPhone,
-    accessToken: `dummy-token-${storeSuffix}-${Date.now().toString(36)}`,
-    validPlan: 'PRO',
-    validUpto: getOneYearFromTodayIsoDate(),
+    storeName: payload.store.name,
+    storeId: payload.store.id,
+    phoneNumber: payload.staff.phone || phone,
+    accessToken: payload.token,
+    validPlan: 'ACTIVE',
+    validUpto: resolveTokenExpiryIso(payload.token),
+    staff: payload.staff,
+    store: payload.store,
   };
 }

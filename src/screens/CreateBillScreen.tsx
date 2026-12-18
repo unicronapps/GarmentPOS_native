@@ -41,8 +41,9 @@ function formatMoney(amount: number): string {
 }
 
 export function CreateBillScreen({ navigation, route }: Props) {
-  const { tenant, accessToken } = useAuth();
-  const storeId = tenant?.storeId ?? STATIC_STORE_ID;
+  const { tenant, staff, store, accessToken } = useAuth();
+  const storeId = store?.id ?? tenant?.storeId ?? STATIC_STORE_ID;
+  const staffId = staff?.id ?? STATIC_STAFF_ID;
   const initialCustomer = route.params?.initialCustomer ?? null;
   const initialPointsToRedeem = route.params?.initialPointsToRedeem;
   const exchangeFromBillNo = route.params?.exchangeFromBillNo;
@@ -337,7 +338,7 @@ export function CreateBillScreen({ navigation, route }: Props) {
       const sale = await createSale(
         {
           store_id: storeId,
-          staff_id: STATIC_STAFF_ID,
+          staff_id: staffId,
           ...(customerForSale ? { customer_id: customerForSale.id } : {}),
           items: cartItems.map(item => ({
             variant_id: item.variantId,

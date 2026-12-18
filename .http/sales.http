@@ -1,9 +1,11 @@
 @baseUrl = http://192.168.29.47:8000
-@storeId = 179e1832-170a-49c8-abb6-e4a9a0188834
-@staffId = dfb65bee-8af6-47a2-8fc6-755b21272b00
-@customerId = 00000000-0000-0000-0000-000000000000
-@variantId = 00000000-0000-0000-0000-000000000000
-@saleId = 00000000-0000-0000-0000-000000000000
+@storeId = 034b00a6-5595-4647-865b-cb83a482efbc
+@staffId = d819d902-4edf-4615-83d8-a4c3107be02a
+@customerId = 18fc4369-15eb-458c-bb55-ae2b69043819
+@variantId = ad48c885-308f-4d1d-9585-5b46415f73bf
+@saleId = 89382c29-6da5-4cb3-b118-5eb31bb6ee7d
+@token = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdGFmZl9pZCI6ImQ4MTlkOTAyLTRlZGYtNDYxNS04M2Q4LWE0YzMxMDdiZTAyYSIsInN0b3JlX2lkIjoiMDM0YjAwYTYtNTU5NS00NjQ3LTg2NWItY2I4M2E0ODJlZmJjIiwicm9sZSI6InNlbGxlciIsInN0b3JlX25hbWUiOiJEZW1vIDEgR2FybWVudCBTdG9yZSIsImlhdCI6MTc5NzU3MDY1NywiZXhwIjoxNzk3NjEzODU3fQ.Cwbpt6dlL5jdTraZRwuFQdewlErOmYcKjP0M4nfn8gE
+
 
 ### Create a sale (checkout). Decrements stock (stock_movements, reason: sale),
 ### records payments, and earns loyalty points on the customer (1 point per
@@ -51,3 +53,45 @@ GET {{baseUrl}}/sales?store_id={{storeId}}&customer_id={{customerId}}
 
 ### Get sale by id (includes items and payments)
 GET {{baseUrl}}/sales/{{saleId}}
+
+# RESPONSE
+# {
+#   "id": "89382c29-6da5-4cb3-b118-5eb31bb6ee7d",
+#   "store_id": "034b00a6-5595-4647-865b-cb83a482efbc",
+#   "bill_no": "2",
+#   "customer_id": "18fc4369-15eb-458c-bb55-ae2b69043819",
+#   "staff_id": "d819d902-4edf-4615-83d8-a4c3107be02a",
+#   "subtotal": "1830.00",
+#   "discount": "33.00",
+#   "tax": "0.00",
+#   "total": "1791.00",
+#   "created_at": "2026-12-18T05:40:11.057Z",
+#   "items": [
+#     {
+#       "id": "a5e6db1a-bc54-409b-aabd-50103f655a94",
+#       "store_id": "034b00a6-5595-4647-865b-cb83a482efbc",
+#       "sale_id": "89382c29-6da5-4cb3-b118-5eb31bb6ee7d",
+#       "variant_id": "a79ffe0d-468c-46aa-9b42-12e776a34e5d",
+#       "qty": 5,
+#       "unit_price": "366.00",
+#       "unit_cost": "0.00",
+#       "gst_rate": "0.00",
+#       "line_total": "1830.00"
+#     }
+#   ],
+#   "payments": [
+#     {
+#       "id": "68e1fa6e-a94b-441c-96e5-9780b448aaae",
+#       "store_id": "034b00a6-5595-4647-865b-cb83a482efbc",
+#       "sale_id": "89382c29-6da5-4cb3-b118-5eb31bb6ee7d",
+#       "return_id": null,
+#       "staff_id": "d819d902-4edf-4615-83d8-a4c3107be02a",
+#       "method": "cash",
+#       "amount": "1791.00",
+#       "reference": null,
+#       "created_at": "2026-12-18T05:40:11.057Z"
+#     }
+#   ],
+#   "points_redeemed": 6,
+#   "points_earned": 17
+# }

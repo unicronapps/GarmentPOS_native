@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { STATIC_STORE_ID } from '../config/api';
+import { STATIC_STAFF_ID, STATIC_STORE_ID } from '../config/api';
 import { RootStackParamList } from '../navigation/types';
 import { useAuth } from '../context/AuthContext';
 import { ChipSelector } from '../components/product/ChipSelector';
@@ -41,8 +41,9 @@ type Props = NativeStackScreenProps<RootStackParamList, 'EditProduct'>;
 
 export function EditProductScreen({ navigation, route }: Props) {
   const { productId } = route.params;
-  const { tenant, accessToken, isRestoring } = useAuth();
-  const storeId = tenant?.storeId ?? STATIC_STORE_ID;
+  const { tenant, staff, store, accessToken, isRestoring } = useAuth();
+  const storeId = store?.id ?? tenant?.storeId ?? STATIC_STORE_ID;
+  const staffId = staff?.id ?? STATIC_STAFF_ID;
 
   const { product, loading, error, notFound, refetch } = useProduct(productId);
 
@@ -154,6 +155,7 @@ export function EditProductScreen({ navigation, route }: Props) {
       photosByColour,
       cells,
       getOrCreateImageId,
+      staffId,
     });
   }, [
     product,
@@ -172,6 +174,7 @@ export function EditProductScreen({ navigation, route }: Props) {
     photosByColour,
     cells,
     getOrCreateImageId,
+    staffId,
   ]);
 
   const hasUnsavedChanges = Boolean(diffResult?.hasChanges);

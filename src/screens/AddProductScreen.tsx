@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { STATIC_STORE_ID } from '../config/api';
+import { STATIC_STAFF_ID, STATIC_STORE_ID } from '../config/api';
 import { RootStackParamList } from '../navigation/types';
 import { useAuth } from '../context/AuthContext';
 import { ChipSelector } from '../components/product/ChipSelector';
@@ -50,8 +50,9 @@ type Props = NativeStackScreenProps<RootStackParamList, 'AddProduct'>;
 const DEFAULT_LOW_STOCK_LEVEL = '3';
 
 export function AddProductScreen({ navigation }: Props) {
-  const { tenant, accessToken, isRestoring } = useAuth();
-  const storeId = tenant?.storeId ?? STATIC_STORE_ID;
+  const { tenant, staff, store, accessToken, isRestoring } = useAuth();
+  const storeId = store?.id ?? tenant?.storeId ?? STATIC_STORE_ID;
+  const staffId = staff?.id ?? STATIC_STAFF_ID;
 
   // Product-level UUID generated once on device so save retries remain idempotent
   const productIdRef = useRef<string>(generateUuid());
@@ -301,6 +302,7 @@ export function AddProductScreen({ navigation }: Props) {
 
       const saved = await saveProduct(request, {
         accessToken,
+        staffId,
         lowStockLevel: Number(lowStockLevel.trim()),
       });
 

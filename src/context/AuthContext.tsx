@@ -6,21 +6,33 @@ import React, {
   useMemo,
   useState,
 } from 'react';
-import { dummySignIn } from '../services/authService';
+import { sendOtp, verifyOtp } from '../services/authService';
 import {
   clearAuthSession,
   loadAuthSession,
   saveAuthSession,
 } from '../storage/authStorage';
-import { LoginCredentials, TenantAuthData } from '../types/auth';
+import {
+  SendOtpResponse,
+  StaffProfile,
+  StoreProfile,
+  TenantAuthData,
+} from '../types/auth';
 
 interface AuthContextValue {
   tenant: TenantAuthData | null;
+  staff: StaffProfile | null;
+  store: StoreProfile | null;
   accessToken: string | null;
   isAuthenticated: boolean;
   isRestoring: boolean;
+  isSendingOtp: boolean;
   isSigningIn: boolean;
-  signIn: (credentials: LoginCredentials) => Promise<TenantAuthData>;
+  requestOtp: (phoneNumber: string) => Promise<SendOtpResponse>;
+  verifyOtpAndSignIn: (
+    phoneNumber: string,
+    otp: string,
+  ) => Promise<TenantAuthData>;
   signOut: () => Promise<void>;
 }
 
@@ -29,6 +41,7 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [tenant, setTenant] = useState<TenantAuthData | null>(null);
   const [isRestoring, setIsRestoring] = useState(true);
+  const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
 
   useEffect(() => {
@@ -54,17 +67,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const signIn = useCallback(async (credentials: LoginCredentials) => {
-    setIsSigningIn(true);
+  const requestOtp = useCallback(async (phoneNumber: string) => {
+    setIsSendingOtp(true);
     try {
-      const session = await dummySignIn(credentials);
-      await saveAuthSession(session);
-      setTenant(session);
-      return session;
+      return await sendOtp(phoneNumber);
     } finally {
-      setIsSigningIn(false);
+      setIsSendingOtp(false);
     }
   }, []);
+
+  const verifyOtpAndSignIn = useCallback(
+    async (phoneNumber: string, otp: string) => {
+      setIsSigningIn(true);
+      try {
+        const session = await verifyOtp(phoneNumber, otp);
+        await saveAuthSession(session);
+        setTenant(session);
+        return session;
+      } finally {
+        setIsSigningIn(false);
+      }
+    },
+    [],
+  );
 
   const signOut = useCallback(async () => {
     await clearAuthSession();
@@ -74,14 +99,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<AuthContextValue>(
     () => ({
       tenant,
+      staff: tenant?.staff ?? null,
+      store: tenant?.store ?? null,
       accessToken: tenant?.accessToken ?? null,
       isAuthenticated: Boolean(tenant?.accessToken),
       isRestoring,
+      isSendingOtp,
       isSigningIn,
-      signIn,
+      requestOtp,
+      verifyOtpAndSignIn,
       signOut,
     }),
-    [tenant, isRestoring, isSigningIn, signIn, signOut],
+    [
+      tenant,
+      isRestoring,
+      isSendingOtp,
+      isSigningIn,
+      requestOtp,
+      verifyOtpAndSignIn,
+      signOut,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

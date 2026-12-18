@@ -12,47 +12,66 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
-import { DEMO_CREDENTIALS } from '../services/authService';
 
 export function AuthScreen() {
-  const { signIn, isSigningIn } = useAuth();
-  const [storeName, setStoreName] = useState(DEMO_CREDENTIALS.storeName);
+  const { requestOtp, verifyOtpAndSignIn, isSendingOtp, isSigningIn } =
+    useAuth();
   const [phoneNumber, setPhoneNumber] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  const [otp, setOtp] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const handleSignIn = async () => {
+  const isBusy = isSendingOtp || isSigningIn;
+
+  const handleSendOtp = async () => {
+    if (isBusy) {
+      return;
+    }
     setErrorMessage(null);
+    setInfoMessage(null);
     try {
-      await signIn({
-        storeName,
-        phoneNumber,
-        password,
-      });
+      const result = await requestOtp(phoneNumber);
+      setOtpSent(true);
+      const trimmedPhone = phoneNumber.trim();
+      setInfoMessage(
+        result.message
+          ? `${result.message} to ${trimmedPhone}`
+          : `OTP sent to ${trimmedPhone}`,
+      );
     } catch (error) {
       setErrorMessage(
         error instanceof Error
           ? error.message
-          : 'Unable to sign in. Please try again.',
+          : 'Unable to send OTP. Please try again.',
       );
     }
   };
 
-  const handleDemoSignIn = async () => {
+  const handleVerifyOtp = async () => {
+    if (isBusy) {
+      return;
+    }
     setErrorMessage(null);
-    setStoreName(DEMO_CREDENTIALS.storeName);
-    setPhoneNumber(DEMO_CREDENTIALS.phoneNumber);
-    setPassword(DEMO_CREDENTIALS.password);
     try {
-      await signIn(DEMO_CREDENTIALS);
+      await verifyOtpAndSignIn(phoneNumber, otp);
     } catch (error) {
       setErrorMessage(
         error instanceof Error
           ? error.message
-          : 'Unable to sign in. Please try again.',
+          : 'Unable to verify OTP. Please try again.',
       );
     }
+  };
+
+  const handleChangePhone = () => {
+    if (isBusy) {
+      return;
+    }
+    setOtpSent(false);
+    setOtp('');
+    setInfoMessage(null);
+    setErrorMessage(null);
   };
 
   return (
@@ -68,10 +87,11 @@ export function AuthScreen() {
           <View style={styles.card}>
             <View style={styles.header}>
               <Text style={styles.badge}>GARMENT POS</Text>
-              <Text style={styles.title}>Store Sign In</Text>
+              <Text style={styles.title}>Staff Sign In</Text>
               <Text style={styles.subtitle}>
-                Sign in to access billing, inventory, and store settings. Your
-                session stays saved on this device.
+                {otpSent
+                  ? 'Enter the OTP sent to your registered staff phone number.'
+                  : 'Enter your registered staff phone number to receive a one-time OTP.'}
               </Text>
             </View>
 
@@ -81,97 +101,130 @@ export function AuthScreen() {
               </View>
             ) : null}
 
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Store Name</Text>
-              <TextInput
-                testID="store-name-input"
-                style={styles.input}
-                value={storeName}
-                onChangeText={setStoreName}
-                placeholder="e.g. Urban Threads POS"
-                placeholderTextColor="#94A3B8"
-                autoCapitalize="words"
-                editable={!isSigningIn}
-              />
-            </View>
+            {infoMessage ? (
+              <View style={styles.infoBox} testID="auth-info-banner">
+                <Text style={styles.infoText}>{infoMessage}</Text>
+              </View>
+            ) : null}
 
             <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Phone Number</Text>
+              <View style={styles.labelRow}>
+                <Text style={styles.label}>Phone Number</Text>
+                {otpSent ? (
+                  <Pressable
+                    testID="change-phone-button"
+                    onPress={handleChangePhone}
+                    disabled={isBusy}
+                  >
+                    <Text style={styles.linkText}>Change</Text>
+                  </Pressable>
+                ) : null}
+              </View>
               <TextInput
                 testID="phone-number-input"
-                style={styles.input}
+                style={[styles.input, otpSent && styles.inputReadonly]}
                 value={phoneNumber}
-                onChangeText={setPhoneNumber}
-                placeholder="Enter 10-digit phone number"
+                onChangeText={text => {
+                  setPhoneNumber(text);
+                  if (errorMessage) {
+                    setErrorMessage(null);
+                  }
+                }}
+                placeholder="Enter 10-digit staff phone number"
                 placeholderTextColor="#94A3B8"
                 keyboardType="phone-pad"
                 autoCapitalize="none"
-                editable={!isSigningIn}
+                editable={!isBusy && !otpSent}
+                returnKeyType="done"
+                onSubmitEditing={() => {
+                  if (!otpSent) {
+                    handleSendOtp();
+                  }
+                }}
               />
             </View>
 
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>PIN / Password</Text>
-              <View style={styles.passwordRow}>
-                <TextInput
-                  testID="password-input"
-                  style={[styles.input, styles.passwordInput]}
-                  value={password}
-                  onChangeText={setPassword}
-                  placeholder="Enter PIN or password (min 4 chars)"
-                  placeholderTextColor="#94A3B8"
-                  secureTextEntry={!showPassword}
-                  autoCapitalize="none"
-                  editable={!isSigningIn}
-                />
+            {otpSent ? (
+              <>
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.label}>OTP Code</Text>
+                  <TextInput
+                    testID="otp-input"
+                    style={styles.input}
+                    value={otp}
+                    onChangeText={text => {
+                      setOtp(text);
+                      if (errorMessage) {
+                        setErrorMessage(null);
+                      }
+                    }}
+                    placeholder="Enter 4-digit OTP (e.g. 1234)"
+                    placeholderTextColor="#94A3B8"
+                    keyboardType="number-pad"
+                    autoCapitalize="none"
+                    maxLength={8}
+                    editable={!isBusy}
+                    returnKeyType="done"
+                    onSubmitEditing={handleVerifyOtp}
+                  />
+                </View>
+
                 <Pressable
-                  testID="toggle-password-button"
-                  style={styles.toggleButton}
-                  onPress={() => setShowPassword(prev => !prev)}
-                  disabled={isSigningIn}
+                  testID="verify-otp-button"
+                  style={({ pressed }) => [
+                    styles.primaryButton,
+                    pressed && styles.buttonPressed,
+                    isBusy && styles.buttonDisabled,
+                  ]}
+                  onPress={handleVerifyOtp}
+                  disabled={isBusy}
                 >
-                  <Text style={styles.toggleText}>
-                    {showPassword ? 'Hide' : 'Show'}
+                  {isSigningIn ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.primaryButtonText}>
+                      Verify &amp; Sign In
+                    </Text>
+                  )}
+                </Pressable>
+
+                <Pressable
+                  testID="resend-otp-button"
+                  style={({ pressed }) => [
+                    styles.secondaryButton,
+                    pressed && styles.buttonPressed,
+                    isBusy && styles.buttonDisabled,
+                  ]}
+                  onPress={handleSendOtp}
+                  disabled={isBusy}
+                >
+                  <Text style={styles.secondaryButtonText}>
+                    {isSendingOtp ? 'Sending OTP...' : 'Resend OTP'}
                   </Text>
                 </Pressable>
-              </View>
-            </View>
-
-            <Pressable
-              testID="sign-in-button"
-              style={({ pressed }) => [
-                styles.primaryButton,
-                pressed && styles.buttonPressed,
-                isSigningIn && styles.buttonDisabled,
-              ]}
-              onPress={handleSignIn}
-              disabled={isSigningIn}
-            >
-              {isSigningIn ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.primaryButtonText}>Sign In</Text>
-              )}
-            </Pressable>
-
-            <Pressable
-              testID="demo-sign-in-button"
-              style={({ pressed }) => [
-                styles.secondaryButton,
-                pressed && styles.buttonPressed,
-                isSigningIn && styles.buttonDisabled,
-              ]}
-              onPress={handleDemoSignIn}
-              disabled={isSigningIn}
-            >
-              <Text style={styles.secondaryButtonText}>
-                Quick Demo Login ({DEMO_CREDENTIALS.phoneNumber})
-              </Text>
-            </Pressable>
+              </>
+            ) : (
+              <Pressable
+                testID="send-otp-button"
+                style={({ pressed }) => [
+                  styles.primaryButton,
+                  pressed && styles.buttonPressed,
+                  isBusy && styles.buttonDisabled,
+                ]}
+                onPress={handleSendOtp}
+                disabled={isBusy}
+              >
+                {isSendingOtp ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.primaryButtonText}>Send OTP</Text>
+                )}
+              </Pressable>
+            )}
 
             <Text style={styles.helperText}>
-              Dummy authentication mode is active. Any 10-digit phone number and
-              4+ character PIN/password will sign you in.
+              Your JWT session token, staff profile, and store details remain
+              stored securely on this device until you sign out.
             </Text>
           </View>
         </ScrollView>
@@ -241,13 +294,35 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '500',
   },
+  infoBox: {
+    backgroundColor: '#EFF6FF',
+    borderColor: '#BFDBFE',
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 12,
+  },
+  infoText: {
+    color: '#1D4ED8',
+    fontSize: 13,
+    fontWeight: '500',
+  },
   fieldGroup: {
     gap: 6,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
   label: {
     fontSize: 13,
     fontWeight: '600',
     color: '#334155',
+  },
+  linkText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#1D4ED8',
   },
   input: {
     borderWidth: 1,
@@ -259,26 +334,9 @@ const styles = StyleSheet.create({
     color: '#0F172A',
     backgroundColor: '#F8FAFC',
   },
-  passwordRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  passwordInput: {
-    flex: 1,
-  },
-  toggleButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    backgroundColor: '#F8FAFC',
-  },
-  toggleText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#1D4ED8',
+  inputReadonly: {
+    backgroundColor: '#E2E8F0',
+    color: '#475569',
   },
   primaryButton: {
     backgroundColor: '#1D4ED8',

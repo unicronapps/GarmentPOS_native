@@ -23,29 +23,81 @@ function maskToken(token: string): string {
 }
 
 export function SettingsScreen({ navigation }: Props = {}) {
-  const { tenant, signOut } = useAuth();
+  const { tenant, staff, store, signOut } = useAuth();
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.title}>Settings</Text>
+
+      {staff ? (
+        <View style={styles.card} testID="settings-staff-card">
+          <Text style={styles.sectionTitle}>Staff Profile</Text>
+          <View style={styles.row}>
+            <Text style={styles.rowLabel}>Name</Text>
+            <Text style={styles.rowValue}>{staff.name}</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.rowLabel}>Role</Text>
+            <Text style={styles.rowValue}>{staff.role}</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.rowLabel}>Phone</Text>
+            <Text style={styles.rowValue}>{staff.phone}</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.rowLabel}>Staff ID</Text>
+            <Text style={styles.rowValue}>{staff.id}</Text>
+          </View>
+        </View>
+      ) : null}
 
       {tenant ? (
         <View style={styles.card} testID="settings-tenant-card">
           <Text style={styles.sectionTitle}>Store & Plan Details</Text>
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Store Name</Text>
-            <Text style={styles.rowValue}>{tenant.storeName}</Text>
+            <Text style={styles.rowValue}>
+              {store?.name ?? tenant.storeName}
+            </Text>
           </View>
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Store ID</Text>
-            <Text style={styles.rowValue}>{tenant.storeId}</Text>
+            <Text style={styles.rowValue}>{store?.id ?? tenant.storeId}</Text>
           </View>
           <View style={styles.row}>
             <Text style={styles.rowLabel}>Phone Number</Text>
-            <Text style={styles.rowValue}>{tenant.phoneNumber}</Text>
+            <Text style={styles.rowValue}>
+              {store?.phone ?? tenant.phoneNumber}
+            </Text>
           </View>
+          {store?.address ? (
+            <View style={styles.row}>
+              <Text style={styles.rowLabel}>Address</Text>
+              <Text style={styles.rowValue}>{store.address}</Text>
+            </View>
+          ) : null}
+          {store?.gstin ? (
+            <View style={styles.row}>
+              <Text style={styles.rowLabel}>GSTIN</Text>
+              <Text style={styles.rowValue}>{store.gstin}</Text>
+            </View>
+          ) : null}
+          {store?.upi_id ? (
+            <View style={styles.row}>
+              <Text style={styles.rowLabel}>UPI ID</Text>
+              <Text style={styles.rowValue}>{store.upi_id}</Text>
+            </View>
+          ) : null}
+          {store ? (
+            <View style={styles.row}>
+              <Text style={styles.rowLabel}>Loyalty Rule</Text>
+              <Text style={styles.rowValue}>
+                {store.points_per_100} pts / ₹100 • ₹{store.rupees_per_point} / pt
+              </Text>
+            </View>
+          ) : null}
           <View style={styles.row}>
-            <Text style={styles.rowLabel}>Valid Plan</Text>
+            <Text style={styles.rowLabel}>Session Status</Text>
             <Text style={styles.rowValue}>{String(tenant.validPlan)}</Text>
           </View>
           <View style={styles.row}>

@@ -21,7 +21,7 @@ type Props = CompositeScreenProps<
 >;
 
 export function HomeScreen({ navigation }: Props) {
-  const { tenant, accessToken, isRestoring } = useAuth();
+  const { tenant, staff, store, accessToken, isRestoring } = useAuth();
   const [products, setProducts] = useState<ProductSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -61,9 +61,13 @@ export function HomeScreen({ navigation }: Props) {
     <View style={styles.container}>
       {tenant ? (
         <View style={styles.storeBanner} testID="home-store-banner">
-          <Text style={styles.storeName}>{tenant.storeName}</Text>
+          <Text style={styles.storeName}>
+            {store?.name ?? tenant.storeName}
+          </Text>
           <Text style={styles.storeMeta}>
-            ID: {tenant.storeId} • Plan: {String(tenant.validPlan)}
+            {staff
+              ? `${staff.name} (${staff.role}) • ${staff.phone}`
+              : `ID: ${tenant.storeId} • Plan: ${String(tenant.validPlan)}`}
           </Text>
         </View>
       ) : null}
