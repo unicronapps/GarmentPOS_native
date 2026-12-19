@@ -1,0 +1,125 @@
+import { DefaultTheme, Theme as NavigationTheme } from '@react-navigation/native';
+import { MD3LightTheme, MD3Theme } from 'react-native-paper';
+
+/** Brand palette. Screens should use these instead of hard-coded hex values. */
+export const colors = {
+  primary: '#1D4ED8',
+  onPrimary: '#FFFFFF',
+  primaryContainer: '#DFE7FF',
+  onPrimaryContainer: '#16307F',
+
+  success: '#15803D',
+  successContainer: '#DCFCE7',
+  onSuccessContainer: '#166534',
+
+  warning: '#B45309',
+  warningContainer: '#FEF3C7',
+  onWarningContainer: '#92400E',
+
+  danger: '#B91C1C',
+  dangerContainer: '#FEE4E2',
+  onDangerContainer: '#991B1B',
+
+  background: '#F4F6FB',
+  surface: '#FFFFFF',
+  surfaceMuted: '#F1F4F9',
+  border: '#DDE3EC',
+
+  text: '#0F172A',
+  textSecondary: '#475569',
+  textMuted: '#64748B',
+
+  whatsapp: '#128C4B',
+  scrim: 'rgba(15, 23, 42, 0.55)',
+  scannerBackground: '#0F172A',
+  scannerOverlay: 'rgba(15, 23, 42, 0.78)',
+};
+
+export type Tone = 'primary' | 'success' | 'warning' | 'danger' | 'neutral';
+
+export const tones: Record<
+  Tone,
+  { foreground: string; container: string; accent: string }
+> = {
+  primary: {
+    foreground: colors.onPrimaryContainer,
+    container: colors.primaryContainer,
+    accent: colors.primary,
+  },
+  success: {
+    foreground: colors.onSuccessContainer,
+    container: colors.successContainer,
+    accent: colors.success,
+  },
+  warning: {
+    foreground: colors.onWarningContainer,
+    container: colors.warningContainer,
+    accent: colors.warning,
+  },
+  danger: {
+    foreground: colors.onDangerContainer,
+    container: colors.dangerContainer,
+    accent: colors.danger,
+  },
+  neutral: {
+    foreground: colors.textSecondary,
+    container: colors.surfaceMuted,
+    accent: colors.textMuted,
+  },
+};
+
+export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 };
+
+export const radius = { sm: 8, md: 12, lg: 16, pill: 999 };
+
+export const paperTheme: MD3Theme = {
+  ...MD3LightTheme,
+  colors: {
+    ...MD3LightTheme.colors,
+    primary: colors.primary,
+    onPrimary: colors.onPrimary,
+    primaryContainer: colors.primaryContainer,
+    onPrimaryContainer: colors.onPrimaryContainer,
+    secondary: '#475A8A',
+    onSecondary: '#FFFFFF',
+    secondaryContainer: colors.primaryContainer,
+    onSecondaryContainer: colors.onPrimaryContainer,
+    tertiary: colors.success,
+    onTertiary: '#FFFFFF',
+    tertiaryContainer: colors.successContainer,
+    onTertiaryContainer: colors.onSuccessContainer,
+    error: colors.danger,
+    onError: '#FFFFFF',
+    errorContainer: colors.dangerContainer,
+    onErrorContainer: colors.onDangerContainer,
+    background: colors.background,
+    onBackground: colors.text,
+    surface: colors.surface,
+    onSurface: colors.text,
+    surfaceVariant: colors.surfaceMuted,
+    onSurfaceVariant: colors.textSecondary,
+    outline: '#A9B4C4',
+    outlineVariant: colors.border,
+    elevation: {
+      level0: 'transparent',
+      level1: colors.surface,
+      level2: colors.surface,
+      level3: colors.surface,
+      level4: colors.surface,
+      level5: colors.surface,
+    },
+  },
+};
+
+export const navigationTheme: NavigationTheme = {
+  ...DefaultTheme,
+  colors: {
+    ...DefaultTheme.colors,
+    primary: colors.primary,
+    background: colors.background,
+    card: colors.surface,
+    text: colors.text,
+    border: colors.border,
+    notification: colors.danger,
+  },
+};

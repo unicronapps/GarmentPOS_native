@@ -1,26 +1,34 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import {
+  Button,
+  Divider,
+  Icon,
+  Text,
+  TouchableRipple,
+} from 'react-native-paper';
+import {
+  AppModal,
+  FormField,
+  KeyboardScreen,
+  Notice,
+  OptionRow,
+  QtyStepper,
+  Section,
+  StateView,
+  StatTile,
+} from '../components/ui';
 import { STATIC_STAFF_ID, STATIC_STORE_ID } from '../config/api';
 import { useAuth } from '../context/AuthContext';
 import { RootStackParamList } from '../navigation/types';
 import { fetchCustomerById } from '../services/customerService';
 import { createReturn, fetchReturns } from '../services/returnsService';
 import { fetchSaleById } from '../services/salesService';
+import { colors } from '../theme';
+import { layout } from '../theme/layout';
+import { haptics, notifyError, notifySuccess } from '../utils/feedback';
+import { formatMoney } from '../utils/format';
 import {
   CustomerRecord,
   ReturnRefundMethod,
@@ -49,10 +57,6 @@ const RETURN_REASON_OPTIONS: ReturnReasonOption[] = [
   { key: 'store-credit', label: 'Customer prefers store credit' },
   { key: 'other', label: 'Other' },
 ];
-
-function formatMoney(value: number): string {
-  return `₹${value.toFixed(value % 1 === 0 ? 0 : 2)}`;
-}
 
 function roundTwoDecimals(value: number): number {
   return Math.round(value * 100) / 100;
@@ -241,6 +245,12 @@ export function ReturnItemsScreen({ navigation, route }: Props) {
     [selectedItems],
   );
 
+  // The actions are pinned, so the inline error may be scrolled out of view
+  const failSubmit = (message: string) => {
+    setSubmitError(message);
+    notifyError('Return not processed', message);
+  };
+
   const openRefundPrompt = (proceedToExchange: boolean) => {
     if (submitLockRef.current || !sale) {
       return;
@@ -249,7 +259,7 @@ export function ReturnItemsScreen({ navigation, route }: Props) {
     setSubmitError(null);
 
     if (selectedItems.length === 0) {
-      setSubmitError('Select at least one item quantity to return.');
+      failSubmit('Select at least one item quantity to return.');
       return;
     }
 
@@ -260,7 +270,7 @@ export function ReturnItemsScreen({ navigation, route }: Props) {
       }
       const parsed = Number(draft.refundText.trim());
       if (!Number.isFinite(parsed) || parsed < 0) {
-        setSubmitError('Enter a valid non-negative refund amount.');
+        failSubmit('Enter a valid non-negative refund amount.');
         return;
       }
     }
@@ -279,7 +289,7 @@ export function ReturnItemsScreen({ navigation, route }: Props) {
 
     if (refundMethod === 'points' && !sale.customer_id) {
       setRefundModalVisible(false);
-      setSubmitError(
+      failSubmit(
         'Loyalty points refund requires a customer linked to this bill.',
       );
       return;
@@ -300,6 +310,13 @@ export function ReturnItemsScreen({ navigation, route }: Props) {
           items: selectedItems,
         },
         accessToken,
+      );
+
+      notifySuccess(
+        'Return Processed',
+        refundMethod === 'points'
+          ? `Credited ${Math.floor(totalRefund)} loyalty point(s) to customer.`
+          : `Refunded ${formatMoney(totalRefund)} in cash.`,
       );
 
       if (pendingExchange) {
@@ -327,17 +344,11 @@ export function ReturnItemsScreen({ navigation, route }: Props) {
         return;
       }
 
-      Alert.alert(
-        'Return Processed',
-        refundMethod === 'points'
-          ? `Credited ${Math.floor(totalRefund)} loyalty point(s) to customer.`
-          : `Refunded ${formatMoney(totalRefund)} in cash.`,
-      );
       if (navigation.canGoBack()) {
         navigation.goBack();
       }
     } catch (err) {
-      setSubmitError(
+      failSubmit(
         err instanceof Error
           ? err.message
           : 'Unable to process return. Please retry.',
@@ -350,790 +361,342 @@ export function ReturnItemsScreen({ navigation, route }: Props) {
 
   if (loading && !sale?.items) {
     return (
-      <SafeAreaView style={styles.centeredBox} testID="return-loading">
-        <ActivityIndicator size="large" color="#1D4ED8" />
-        <Text style={styles.mutedText}>Loading sale items...</Text>
-      </SafeAreaView>
+      <StateView
+        loading
+        testID="return-loading"
+        message="Loading sale items..."
+      />
     );
   }
 
   if (loadError && !sale) {
     return (
-      <SafeAreaView style={styles.centeredBox} testID="return-load-error">
-        <Text style={styles.errorText}>{loadError}</Text>
-        <Pressable style={styles.primaryButton} onPress={loadReturnContext}>
-          <Text style={styles.primaryButtonText}>Retry</Text>
-        </Pressable>
-      </SafeAreaView>
+      <StateView
+        testID="return-load-error"
+        tone="danger"
+        icon="cloud-alert-outline"
+        message={loadError}
+        onRetry={loadReturnContext}
+      />
     );
   }
 
+  const isSubmitDisabled = isSubmitting || selectedItems.length === 0;
+  const items = sale?.items ?? [];
+
   return (
-    <SafeAreaView style={styles.safeArea} edges={['bottom']}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 80}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets
-        >
-          {submitError ? (
-            <View style={styles.errorBox} testID="return-submit-error">
-              <Text style={styles.errorText}>{submitError}</Text>
-            </View>
-          ) : null}
-
-          <View style={styles.card}>
-            <Text style={styles.title} testID="return-bill-title">
-              Return Items — Bill #{sale?.bill_no}
+    <KeyboardScreen
+      footer={
+        <View style={styles.footer}>
+          <View style={layout.rowBetween}>
+            <Text variant="bodyMedium" style={layout.secondary}>
+              Total Return Value
             </Text>
-            <Text style={styles.subtitle}>
-              {customer
-                ? `${customer.name || 'Customer'} (${customer.phone}) • Current Points: ${customer.points_balance}`
-                : 'Walk-in Customer'}
+            <Text
+              variant="titleLarge"
+              style={layout.amount}
+              testID="return-total-refund"
+            >
+              {formatMoney(totalRefund)}
             </Text>
           </View>
-
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Select Items to Return</Text>
-
-            {(sale?.items ?? []).length === 0 ? (
-              <Text style={styles.mutedText}>No items found on this bill.</Text>
-            ) : (
-              (sale?.items ?? []).map(item => {
-                const returnedAlready =
-                  returnedQtyBySaleItemId.get(item.id) ?? 0;
-                const remainingQty = Math.max(0, item.qty - returnedAlready);
-                const unitRefund =
-                  item.qty > 0
-                    ? roundTwoDecimals(Number(item.line_total) / item.qty)
-                    : Number(item.unit_price);
-                const draft = drafts[item.id] ?? { qty: 0, refundText: '0' };
-                const info = variantLabels?.[item.variant_id];
-                const label = info
-                  ? `${info.productName} (${info.colour} / ${info.size})`
-                  : `Variant ${item.variant_id.slice(0, 8)}`;
-
-                return (
-                  <View
-                    key={item.id}
-                    testID={`return-item-${item.id}`}
-                    style={styles.itemCard}
-                  >
-                    <View style={styles.itemHeader}>
-                      <View style={styles.flex}>
-                        <Text style={styles.itemTitle}>{label}</Text>
-                        <Text style={styles.metaText}>
-                          Sold: {item.qty} • Returned: {returnedAlready} •
-                          Returnable: {remainingQty} ({formatMoney(unitRefund)}
-                          /pc)
-                        </Text>
-                      </View>
-                      <View style={styles.stepper}>
-                        <Pressable
-                          testID={`return-dec-${item.id}`}
-                          disabled={draft.qty <= 0 || isSubmitting}
-                          onPress={() =>
-                            handleAdjustReturnQty(
-                              item.id,
-                              -1,
-                              remainingQty,
-                              unitRefund,
-                            )
-                          }
-                          style={styles.stepBtn}
-                        >
-                          <Text style={styles.stepBtnText}>-</Text>
-                        </Pressable>
-                        <Text
-                          testID={`return-qty-${item.id}`}
-                          style={styles.stepValue}
-                        >
-                          {draft.qty}
-                        </Text>
-                        <Pressable
-                          testID={`return-inc-${item.id}`}
-                          disabled={draft.qty >= remainingQty || isSubmitting}
-                          onPress={() =>
-                            handleAdjustReturnQty(
-                              item.id,
-                              1,
-                              remainingQty,
-                              unitRefund,
-                            )
-                          }
-                          style={styles.stepBtn}
-                        >
-                          <Text style={styles.stepBtnText}>+</Text>
-                        </Pressable>
-                      </View>
-                    </View>
-
-                    {draft.qty > 0 ? (
-                      <View style={styles.refundAmountRow}>
-                        <Text style={styles.label}>Refund Amount (₹)</Text>
-                        <TextInput
-                          testID={`return-refund-input-${item.id}`}
-                          style={styles.refundInput}
-                          value={draft.refundText}
-                          onChangeText={text =>
-                            handleChangeRefundText(item.id, text)
-                          }
-                          keyboardType="decimal-pad"
-                          editable={!isSubmitting}
-                        />
-                      </View>
-                    ) : null}
-                  </View>
-                );
-              })
-            )}
+          <View style={layout.row}>
+            <Button
+              testID="submit-return-button"
+              mode="contained"
+              compact
+              style={layout.flex}
+              loading={isSubmitting}
+              disabled={isSubmitDisabled}
+              onPress={() => openRefundPrompt(false)}
+            >
+              Process Return
+            </Button>
+            <Button
+              testID="submit-return-and-exchange-button"
+              mode="contained-tonal"
+              icon="swap-horizontal"
+              compact
+              style={layout.flex}
+              disabled={isSubmitDisabled}
+              onPress={() => openRefundPrompt(true)}
+            >
+              Exchange
+            </Button>
           </View>
-
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Return Reason & Total</Text>
-
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Reason</Text>
-              <Pressable
-                testID="return-reason-selector"
-                disabled={isSubmitting}
-                style={styles.dropdownButton}
-                onPress={() => setReasonModalVisible(true)}
-              >
-                <Text
-                  style={[
-                    styles.dropdownText,
-                    !selectedReasonOption && styles.dropdownPlaceholder,
-                  ]}
+        </View>
+      }
+      modals={
+        <>
+          {/* Reason Dropdown Modal */}
+          <AppModal
+            visible={reasonModalVisible}
+            onClose={() => setReasonModalVisible(false)}
+            title="Select Return Reason"
+            testID="return-reason-modal"
+            closeTestID="return-reason-close"
+            dismissable
+            footer={
+              selectedReasonKey ? (
+                <Button
+                  testID="return-reason-clear"
+                  onPress={() => {
+                    setSelectedReasonKey(null);
+                    setCustomReason('');
+                    setReasonModalVisible(false);
+                  }}
                 >
-                  {selectedReasonOption
-                    ? selectedReasonOption.label
-                    : 'Select return reason'}
-                </Text>
-                <Text style={styles.dropdownChevron}>▾</Text>
-              </Pressable>
-            </View>
-
-            {selectedReasonKey === 'other' ? (
-              <View style={styles.fieldGroup}>
-                <Text style={styles.label}>Specify Reason</Text>
-                <TextInput
-                  testID="return-reason-custom-input"
-                  style={styles.input}
-                  value={customReason}
-                  onChangeText={setCustomReason}
-                  placeholder="Enter custom return reason"
-                  placeholderTextColor="#94A3B8"
-                  editable={!isSubmitting}
-                />
-              </View>
-            ) : null}
-
-            <View style={styles.summaryBox}>
-              <Text style={styles.summaryLabel}>Total Return Value</Text>
-              <Text style={styles.summaryValue} testID="return-total-refund">
-                {formatMoney(totalRefund)}
-              </Text>
-            </View>
-          </View>
-
-          <Pressable
-            testID="submit-return-button"
-            disabled={isSubmitting || selectedItems.length === 0}
-            style={({ pressed }) => [
-              styles.primaryButton,
-              pressed && styles.pressed,
-              (isSubmitting || selectedItems.length === 0) && styles.disabled,
-            ]}
-            onPress={() => openRefundPrompt(false)}
+                  Clear reason
+                </Button>
+              ) : null
+            }
           >
-            {isSubmitting ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text style={styles.primaryButtonText}>Process Return</Text>
-            )}
-          </Pressable>
-
-          <Pressable
-            testID="submit-return-and-exchange-button"
-            disabled={isSubmitting || selectedItems.length === 0}
-            style={({ pressed }) => [
-              styles.exchangeButton,
-              pressed && styles.pressed,
-              (isSubmitting || selectedItems.length === 0) && styles.disabled,
-            ]}
-            onPress={() => openRefundPrompt(true)}
-          >
-            <Text style={styles.exchangeButtonText}>
-              Return & Exchange (Create New Bill)
-            </Text>
-          </Pressable>
-        </ScrollView>
-      </KeyboardAvoidingView>
-
-      {/* Reason Dropdown Modal */}
-      <Modal
-        visible={reasonModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setReasonModalVisible(false)}
-      >
-        <View style={styles.modalOverlay} testID="return-reason-modal">
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Select Return Reason</Text>
-              <Pressable
-                testID="return-reason-close"
-                style={styles.modalCloseBtn}
-                onPress={() => setReasonModalVisible(false)}
-              >
-                <Text style={styles.modalCloseText}>Close</Text>
-              </Pressable>
-            </View>
-
             <FlatList
               data={RETURN_REASON_OPTIONS}
               keyExtractor={item => item.key}
-              style={styles.reasonList}
-              renderItem={({ item }) => {
-                const isSelected = selectedReasonKey === item.key;
-                return (
-                  <Pressable
-                    testID={`return-reason-option-${item.key}`}
-                    style={[
-                      styles.reasonOptionRow,
-                      isSelected && styles.reasonOptionRowSelected,
-                    ]}
-                    onPress={() => {
-                      setSelectedReasonKey(item.key);
-                      if (item.key !== 'other') {
-                        setCustomReason('');
-                      }
-                      setReasonModalVisible(false);
-                    }}
-                  >
-                    <Text
-                      style={[
-                        styles.reasonOptionText,
-                        isSelected && styles.reasonOptionTextSelected,
-                      ]}
-                    >
-                      {item.label}
-                    </Text>
-                    {isSelected ? <Text style={styles.checkMark}>✓</Text> : null}
-                  </Pressable>
-                );
-              }}
+              contentContainerStyle={layout.stack}
+              renderItem={({ item }) => (
+                <OptionRow
+                  testID={`return-reason-option-${item.key}`}
+                  title={item.label}
+                  selected={selectedReasonKey === item.key}
+                  onPress={() => {
+                    setSelectedReasonKey(item.key);
+                    if (item.key !== 'other') {
+                      setCustomReason('');
+                    }
+                    setReasonModalVisible(false);
+                  }}
+                />
+              )}
             />
+          </AppModal>
 
-            {selectedReasonKey ? (
-              <Pressable
-                testID="return-reason-clear"
-                style={styles.clearReasonBtn}
-                onPress={() => {
-                  setSelectedReasonKey(null);
-                  setCustomReason('');
-                  setReasonModalVisible(false);
-                }}
+          {/* Refund Type Confirmation Modal */}
+          <AppModal
+            visible={refundModalVisible}
+            onClose={() => setRefundModalVisible(false)}
+            title="Select Refund Type"
+            subtitle={
+              pendingExchange
+                ? 'Choose how to credit this return before creating the exchange bill.'
+                : 'Choose how to refund this return to the customer.'
+            }
+            testID="return-refund-modal"
+            scrollable
+            footer={
+              <>
+                <Button
+                  testID="return-refund-cancel"
+                  onPress={() => setRefundModalVisible(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  testID="return-refund-confirm"
+                  mode="contained"
+                  onPress={() => {
+                    handleConfirmSubmitReturn();
+                  }}
+                >
+                  {pendingExchange ? 'Confirm & Exchange' : 'Confirm Return'}
+                </Button>
+              </>
+            }
+          >
+            <View style={layout.row}>
+              <StatTile
+                label={
+                  refundMethod === 'points'
+                    ? 'Points to Credit'
+                    : 'Cash Refund Amount'
+                }
+                tone={refundMethod === 'points' ? 'success' : 'warning'}
               >
-                <Text style={styles.clearReasonText}>Clear reason</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        </View>
-      </Modal>
-
-      {/* Refund Type Confirmation Modal */}
-      <Modal
-        visible={refundModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setRefundModalVisible(false)}
-      >
-        <View style={styles.modalOverlay} testID="return-refund-modal">
-          <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>Select Refund Type</Text>
-            <Text style={styles.modalSubtitle}>
-              {pendingExchange
-                ? 'Choose how to credit this return before creating the exchange bill:'
-                : 'Choose how to refund this return to the customer:'}
-            </Text>
-
-            <View style={styles.modalSummaryBox}>
-              <Text style={styles.summaryLabel}>
-                {refundMethod === 'points'
-                  ? 'Points to Credit'
-                  : 'Cash Refund Amount'}
-              </Text>
-              <Text style={styles.summaryValue}>
                 {refundMethod === 'points'
                   ? `${Math.floor(totalRefund)} pts`
                   : formatMoney(totalRefund)}
-              </Text>
+              </StatTile>
             </View>
+            <OptionRow
+              testID="return-method-cash"
+              icon="cash-refund"
+              title="Cash Refund"
+              description={`Pay ${formatMoney(totalRefund)} in cash to customer`}
+              selected={refundMethod === 'cash'}
+              onPress={() => setRefundMethod('cash')}
+            />
+            <OptionRow
+              testID="return-method-points"
+              icon="star-circle-outline"
+              title="Loyalty Points (1 pt = ₹1)"
+              description={
+                canRefundAsPoints
+                  ? `Credit ${Math.floor(totalRefund)} pts to ${customer?.name || 'customer'}`
+                  : 'Requires a customer linked to this bill'
+              }
+              selected={refundMethod === 'points'}
+              disabled={!canRefundAsPoints}
+              onPress={() => setRefundMethod('points')}
+            />
+          </AppModal>
+        </>
+      }
+    >
+      {submitError ? (
+        <Notice tone="danger" testID="return-submit-error">
+          {submitError}
+        </Notice>
+      ) : null}
 
-            <View style={styles.refundChoiceGroup}>
-              <Pressable
-                testID="return-method-cash"
-                onPress={() => setRefundMethod('cash')}
-                style={[
-                  styles.refundChoiceCard,
-                  refundMethod === 'cash' && styles.refundChoiceCardSelected,
-                ]}
-              >
-                <View style={styles.flex}>
-                  <Text
-                    style={[
-                      styles.refundChoiceTitle,
-                      refundMethod === 'cash' &&
-                        styles.refundChoiceTitleSelected,
-                    ]}
-                  >
-                    Cash Refund
-                  </Text>
-                  <Text style={styles.metaText}>
-                    Pay {formatMoney(totalRefund)} in cash to customer
-                  </Text>
-                </View>
-                {refundMethod === 'cash' ? (
-                  <Text style={styles.checkMark}>✓</Text>
-                ) : null}
-              </Pressable>
-
-              <Pressable
-                testID="return-method-points"
-                disabled={!canRefundAsPoints}
-                onPress={() => setRefundMethod('points')}
-                style={[
-                  styles.refundChoiceCard,
-                  refundMethod === 'points' && styles.refundChoiceCardSelected,
-                  !canRefundAsPoints && styles.disabled,
-                ]}
-              >
-                <View style={styles.flex}>
-                  <Text
-                    style={[
-                      styles.refundChoiceTitle,
-                      refundMethod === 'points' &&
-                        styles.refundChoiceTitleSelected,
-                    ]}
-                  >
-                    Loyalty Points (1 pt = ₹1)
-                  </Text>
-                  <Text style={styles.metaText}>
-                    {canRefundAsPoints
-                      ? `Credit ${Math.floor(totalRefund)} pts to ${customer?.name || 'customer'}`
-                      : 'Requires a customer linked to this bill'}
-                  </Text>
-                </View>
-                {refundMethod === 'points' ? (
-                  <Text style={styles.checkMark}>✓</Text>
-                ) : null}
-              </Pressable>
-            </View>
-
-            <View style={styles.modalActions}>
-              <Pressable
-                testID="return-refund-cancel"
-                style={styles.modalCancelButton}
-                onPress={() => setRefundModalVisible(false)}
-              >
-                <Text style={styles.modalCancelText}>Cancel</Text>
-              </Pressable>
-              <Pressable
-                testID="return-refund-confirm"
-                style={styles.modalConfirmButton}
-                onPress={() => {
-                  handleConfirmSubmitReturn();
-                }}
-              >
-                <Text style={styles.modalConfirmText}>
-                  {pendingExchange ? 'Confirm & Exchange' : 'Confirm Return'}
-                </Text>
-              </Pressable>
-            </View>
-          </View>
+      <Section>
+        <View>
+          <Text
+            variant="titleLarge"
+            style={layout.bold}
+            testID="return-bill-title"
+          >
+            Bill #{sale?.bill_no}
+          </Text>
+          <Text variant="bodyMedium" style={layout.secondary}>
+            {customer
+              ? `${customer.name || 'Customer'} (${customer.phone}) • Current Points: ${customer.points_balance}`
+              : 'Walk-in Customer'}
+          </Text>
         </View>
-      </Modal>
-    </SafeAreaView>
+      </Section>
+
+      <Section title="Select Items to Return" icon="tshirt-crew-outline">
+        {items.length === 0 ? (
+          <Text variant="bodyMedium" style={layout.muted}>
+            No items found on this bill.
+          </Text>
+        ) : (
+          items.map((item, index) => {
+            const returnedAlready = returnedQtyBySaleItemId.get(item.id) ?? 0;
+            const remainingQty = Math.max(0, item.qty - returnedAlready);
+            const unitRefund =
+              item.qty > 0
+                ? roundTwoDecimals(Number(item.line_total) / item.qty)
+                : Number(item.unit_price);
+            const draft = drafts[item.id] ?? { qty: 0, refundText: '0' };
+            const info = variantLabels?.[item.variant_id];
+            const label = info
+              ? `${info.productName} (${info.colour} / ${info.size})`
+              : `Variant ${item.variant_id.slice(0, 8)}`;
+
+            return (
+              <View
+                key={item.id}
+                testID={`return-item-${item.id}`}
+                style={styles.item}
+              >
+                {index > 0 ? <Divider /> : null}
+                <View style={layout.row}>
+                  <View style={layout.flex}>
+                    <Text variant="titleSmall" style={layout.bold}>
+                      {label}
+                    </Text>
+                    <Text variant="bodySmall" style={layout.muted}>
+                      Sold: {item.qty} • Returned: {returnedAlready}
+                    </Text>
+                    <Text variant="bodySmall" style={layout.secondary}>
+                      Returnable: {remainingQty} ({formatMoney(unitRefund)}/pc)
+                    </Text>
+                  </View>
+                  <QtyStepper
+                    value={draft.qty}
+                    valueTestID={`return-qty-${item.id}`}
+                    decrementTestID={`return-dec-${item.id}`}
+                    incrementTestID={`return-inc-${item.id}`}
+                    decrementDisabled={draft.qty <= 0 || isSubmitting}
+                    incrementDisabled={
+                      draft.qty >= remainingQty || isSubmitting
+                    }
+                    onDecrement={() =>
+                      handleAdjustReturnQty(
+                        item.id,
+                        -1,
+                        remainingQty,
+                        unitRefund,
+                      )
+                    }
+                    onIncrement={() =>
+                      handleAdjustReturnQty(
+                        item.id,
+                        1,
+                        remainingQty,
+                        unitRefund,
+                      )
+                    }
+                  />
+                </View>
+
+                {draft.qty > 0 ? (
+                  <FormField
+                    testID={`return-refund-input-${item.id}`}
+                    label="Refund Amount"
+                    prefix="₹"
+                    value={draft.refundText}
+                    onChangeText={text => handleChangeRefundText(item.id, text)}
+                    keyboardType="decimal-pad"
+                    editable={!isSubmitting}
+                  />
+                ) : null}
+              </View>
+            );
+          })
+        )}
+      </Section>
+
+      <Section title="Return Reason" icon="comment-question-outline">
+        <TouchableRipple
+          testID="return-reason-selector"
+          borderless
+          disabled={isSubmitting}
+          accessibilityRole="button"
+          style={styles.selector}
+          onPress={() => {
+            haptics.tap();
+            setReasonModalVisible(true);
+          }}
+        >
+          <View style={layout.rowBetween}>
+            <Text
+              variant="bodyLarge"
+              style={selectedReasonOption ? null : layout.muted}
+            >
+              {selectedReasonOption
+                ? selectedReasonOption.label
+                : 'Select return reason'}
+            </Text>
+            <Icon source="menu-down" size={24} color={colors.textSecondary} />
+          </View>
+        </TouchableRipple>
+
+        {selectedReasonKey === 'other' ? (
+          <FormField
+            testID="return-reason-custom-input"
+            label="Specify Reason"
+            value={customReason}
+            onChangeText={setCustomReason}
+            placeholder="Enter custom return reason"
+            editable={!isSubmitting}
+          />
+        ) : null}
+      </Section>
+    </KeyboardScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#F1F5F9',
-  },
-  flex: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 16,
-    paddingBottom: 32,
-    gap: 14,
-  },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 16,
+  footer: { flex: 1, gap: 10 },
+  item: { gap: 10 },
+  selector: {
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    gap: 12,
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  subtitle: {
-    fontSize: 13,
-    color: '#475569',
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  itemCard: {
-    backgroundColor: '#F8FAFC',
+    borderColor: '#A9B4C4',
     borderRadius: 10,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    gap: 10,
-  },
-  itemHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  itemTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  metaText: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  stepper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
-    backgroundColor: '#E2E8F0',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stepBtnText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  stepValue: {
-    minWidth: 22,
-    textAlign: 'center',
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  refundAmountRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
-    paddingTop: 8,
-  },
-  refundInput: {
-    width: 110,
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#0F172A',
-    backgroundColor: '#FFFFFF',
-    textAlign: 'right',
-  },
-  fieldGroup: {
-    gap: 6,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#334155',
-  },
-  dropdownButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 10,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 12,
-    backgroundColor: '#F8FAFC',
-    gap: 8,
-  },
-  dropdownText: {
-    flex: 1,
-    fontSize: 14,
-    color: '#0F172A',
-    fontWeight: '500',
-  },
-  dropdownPlaceholder: {
-    color: '#94A3B8',
-    fontWeight: '400',
-  },
-  dropdownChevron: {
-    fontSize: 13,
-    color: '#64748B',
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: '#0F172A',
-    backgroundColor: '#F8FAFC',
-  },
-  summaryBox: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 12,
-  },
-  summaryLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1E40AF',
-  },
-  summaryValue: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#1D4ED8',
-  },
-  primaryButton: {
-    backgroundColor: '#1D4ED8',
-    borderRadius: 12,
-    paddingVertical: 14,
-    alignItems: 'center',
-  },
-  primaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  exchangeButton: {
-    backgroundColor: '#16A34A',
-    borderRadius: 12,
-    paddingVertical: 14,
-    alignItems: 'center',
-  },
-  exchangeButtonText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  errorBox: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 12,
-  },
-  errorText: {
-    color: '#B91C1C',
-    fontSize: 13,
-    fontWeight: '500',
-    textAlign: 'center',
-  },
-  centeredBox: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-    backgroundColor: '#F1F5F9',
-    gap: 12,
-  },
-  mutedText: {
-    fontSize: 14,
-    color: '#64748B',
-    textAlign: 'center',
-  },
-  pressed: {
-    opacity: 0.85,
-  },
-  disabled: {
-    opacity: 0.5,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.5)',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  modalCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 18,
-    gap: 12,
-    maxHeight: '80%',
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  modalTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  modalSubtitle: {
-    fontSize: 13,
-    color: '#475569',
-    lineHeight: 18,
-  },
-  modalCloseBtn: {
-    backgroundColor: '#F1F5F9',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  modalCloseText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#334155',
-  },
-  reasonList: {
-    maxHeight: 280,
-  },
-  reasonOptionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    marginBottom: 8,
-    backgroundColor: '#FFFFFF',
-  },
-  reasonOptionRowSelected: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#3B82F6',
-  },
-  reasonOptionText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#0F172A',
-  },
-  reasonOptionTextSelected: {
-    color: '#1D4ED8',
-    fontWeight: '700',
-  },
-  checkMark: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#1D4ED8',
-  },
-  clearReasonBtn: {
-    borderWidth: 1,
-    borderColor: '#FECACA',
-    backgroundColor: '#FEF2F2',
-    borderRadius: 8,
-    paddingVertical: 10,
-    alignItems: 'center',
-  },
-  clearReasonText: {
-    color: '#DC2626',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  modalSummaryBox: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 12,
-  },
-  refundChoiceGroup: {
-    gap: 10,
-  },
-  refundChoiceCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 12,
-    padding: 12,
-    backgroundColor: '#F8FAFC',
-  },
-  refundChoiceCardSelected: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#2563EB',
-  },
-  refundChoiceTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  refundChoiceTitleSelected: {
-    color: '#1D4ED8',
-  },
-  modalActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 10,
-    marginTop: 4,
-  },
-  modalCancelButton: {
-    backgroundColor: '#F1F5F9',
-    borderRadius: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-  },
-  modalCancelText: {
-    color: '#334155',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  modalConfirmButton: {
-    backgroundColor: '#1D4ED8',
-    borderRadius: 10,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
-  },
-  modalConfirmText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
   },
 });

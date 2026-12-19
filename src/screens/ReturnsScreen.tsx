@@ -1,21 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { FlatList, View } from 'react-native';
 import { CompositeScreenProps } from '@react-navigation/native';
 import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { Text } from 'react-native-paper';
+import { Pill, RowCard, SearchField, StateView } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { fetchReturns } from '../services/returnsService';
 import { fetchSales } from '../services/salesService';
+import { layout } from '../theme/layout';
 import { ReturnRecord, SaleRecord } from '../types/billing';
+import { formatDate, formatMoney } from '../utils/format';
 import {
   resolveReturnAmount,
   resolveReturnMethod,
@@ -25,21 +21,6 @@ type Props = CompositeScreenProps<
   BottomTabScreenProps<MainTabParamList, 'Returns'>,
   NativeStackScreenProps<RootStackParamList>
 >;
-
-function formatMoney(value: number): string {
-  return `₹${value.toFixed(value % 1 === 0 ? 0 : 2)}`;
-}
-
-function formatDate(iso: string): string {
-  if (!iso) {
-    return '—';
-  }
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return iso;
-  }
-  return date.toLocaleString();
-}
 
 export function ReturnsScreen({ navigation }: Props) {
   const { tenant, accessToken, isRestoring } = useAuth();
@@ -117,76 +98,75 @@ export function ReturnsScreen({ navigation }: Props) {
   );
 
   return (
-    <View style={styles.container}>
-      <View style={styles.headerCard}>
-        <View style={styles.headerTopRow}>
-          <View style={styles.flex}>
-            <Text style={styles.title} testID="returns-screen-title">
-              All Returns
+    <View style={layout.screen}>
+      <View style={layout.header}>
+        <View>
+          <Text
+            variant="titleLarge"
+            style={layout.bold}
+            testID="returns-screen-title"
+          >
+            All Returns
+          </Text>
+          <Text variant="bodyMedium" style={layout.secondary}>
+            {filteredReturns.length} return(s) • Total{' '}
+            <Text style={layout.amount} testID="returns-total-amount">
+              {formatMoney(totalRefunded)}
             </Text>
-            <Text style={styles.subtitle}>
-              {filteredReturns.length} return(s) • Total{' '}
-              <Text testID="returns-total-amount">
-                {formatMoney(totalRefunded)}
-              </Text>
-            </Text>
-          </View>
+          </Text>
         </View>
-
-        <TextInput
+        <SearchField
           testID="returns-search-input"
-          style={styles.searchInput}
           value={searchText}
           onChangeText={setSearchText}
-          placeholder="Search by bill #, reason, or cash / points"
-          placeholderTextColor="#94A3B8"
-          autoCapitalize="none"
+          placeholder="Search bill #, reason, cash or points"
         />
       </View>
 
       {loading && returnsList.length === 0 ? (
-        <View style={styles.centeredBox} testID="returns-loading">
-          <ActivityIndicator size="large" color="#1D4ED8" />
-          <Text style={styles.mutedText}>Loading returns...</Text>
-        </View>
+        <StateView
+          loading
+          testID="returns-loading"
+          message="Loading returns..."
+        />
       ) : error && returnsList.length === 0 ? (
-        <View style={styles.centeredBox} testID="returns-error">
-          <Text style={styles.errorText}>{error}</Text>
-          <Pressable
-            testID="returns-retry-button"
-            style={styles.secondaryButton}
-            onPress={loadReturns}
-          >
-            <Text style={styles.secondaryButtonText}>Retry</Text>
-          </Pressable>
-        </View>
+        <StateView
+          testID="returns-error"
+          tone="danger"
+          icon="cloud-alert-outline"
+          message={error}
+          actionTestID="returns-retry-button"
+          onRetry={loadReturns}
+        />
       ) : (
         <FlatList
           data={filteredReturns}
           keyExtractor={item => item.id}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={layout.listContent}
+          keyboardShouldPersistTaps="handled"
           refreshing={loading}
           onRefresh={loadReturns}
           ListEmptyComponent={
-            <View style={styles.centeredBox} testID="returns-empty">
-              <Text style={styles.mutedText}>No returns recorded yet.</Text>
-            </View>
+            <StateView
+              testID="returns-empty"
+              icon="swap-horizontal"
+              message="No returns recorded yet."
+            />
           }
           renderItem={({ item }) => {
             const sale = salesById[item.sale_id];
             const method = resolveReturnMethod(item);
             const amount = resolveReturnAmount(item);
+            const isPoints = method === 'points';
             const billLabel = sale
               ? `Bill #${sale.bill_no}`
               : `Sale ${item.sale_id.slice(0, 8)}`;
 
             return (
-              <Pressable
+              <RowCard
                 testID={`return-row-${item.id}`}
-                style={({ pressed }) => [
-                  styles.returnCard,
-                  pressed && styles.pressed,
-                ]}
+                icon={isPoints ? 'star-circle-outline' : 'cash-refund'}
+                tone={isPoints ? 'success' : 'warning'}
                 onPress={() =>
                   navigation.navigate('ReturnDetails', {
                     returnId: item.id,
@@ -194,33 +174,30 @@ export function ReturnsScreen({ navigation }: Props) {
                     billNo: sale?.bill_no,
                   })
                 }
-              >
-                <View style={styles.returnTopRow}>
-                  <Text style={styles.billLabel}>{billLabel}</Text>
-                  <Text
+                right={
+                  <Pill
+                    tone={isPoints ? 'success' : 'warning'}
                     testID={`return-row-amount-${item.id}`}
-                    style={
-                      method === 'points'
-                        ? styles.pointsBadge
-                        : styles.cashBadge
-                    }
                   >
-                    {method === 'points'
-                      ? `+${amount} pts`
-                      : formatMoney(amount)}
-                  </Text>
-                </View>
-
-                <View style={styles.returnMetaRow}>
-                  <Text style={styles.reasonText} numberOfLines={1}>
-                    {method === 'points' ? 'Loyalty Points' : 'Cash Refund'}
-                    {item.reason ? ` • ${item.reason}` : ''}
-                  </Text>
-                  <Text style={styles.metaText}>
-                    {formatDate(item.created_at)}
-                  </Text>
-                </View>
-              </Pressable>
+                    {isPoints ? `+${amount} pts` : formatMoney(amount)}
+                  </Pill>
+                }
+              >
+                <Text variant="titleSmall" style={layout.bold}>
+                  {billLabel}
+                </Text>
+                <Text
+                  variant="bodyMedium"
+                  style={layout.secondary}
+                  numberOfLines={1}
+                >
+                  {isPoints ? 'Loyalty Points' : 'Cash Refund'}
+                  {item.reason ? ` • ${item.reason}` : ''}
+                </Text>
+                <Text variant="bodySmall" style={layout.muted}>
+                  {formatDate(item.created_at)}
+                </Text>
+              </RowCard>
             );
           }}
         />
@@ -228,143 +205,3 @@ export function ReturnsScreen({ navigation }: Props) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 16,
-    gap: 12,
-    backgroundColor: '#F1F5F9',
-  },
-  flex: {
-    flex: 1,
-  },
-  headerCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    gap: 10,
-  },
-  headerTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 10,
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  subtitle: {
-    fontSize: 13,
-    color: '#475569',
-    marginTop: 2,
-  },
-  searchInput: {
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 14,
-    color: '#0F172A',
-    backgroundColor: '#F8FAFC',
-  },
-  secondaryButton: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    alignItems: 'center',
-  },
-  secondaryButtonText: {
-    color: '#1D4ED8',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  listContent: {
-    gap: 10,
-    paddingBottom: 24,
-    flexGrow: 1,
-  },
-  returnCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    gap: 6,
-  },
-  returnTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
-  },
-  billLabel: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  cashBadge: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#92400E',
-    backgroundColor: '#FEF3C7',
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 999,
-    overflow: 'hidden',
-  },
-  pointsBadge: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#166534',
-    backgroundColor: '#DCFCE7',
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 999,
-    overflow: 'hidden',
-  },
-  returnMetaRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
-  },
-  reasonText: {
-    flex: 1,
-    fontSize: 13,
-    color: '#334155',
-    fontWeight: '500',
-  },
-  metaText: {
-    fontSize: 12,
-    color: '#64748B',
-  },
-  centeredBox: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-    gap: 10,
-  },
-  mutedText: {
-    fontSize: 14,
-    color: '#64748B',
-    textAlign: 'center',
-  },
-  errorText: {
-    fontSize: 14,
-    color: '#B91C1C',
-    textAlign: 'center',
-  },
-  pressed: {
-    opacity: 0.85,
-  },
-});

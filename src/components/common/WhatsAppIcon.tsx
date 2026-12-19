@@ -1,82 +1,19 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Icon } from 'react-native-paper';
 
 interface WhatsAppIconProps {
   size?: number;
+  color?: string;
 }
 
-/**
- * Pure React Native WhatsApp speech-bubble icon (no external icon library required).
- */
-export function WhatsAppIcon({ size = 20 }: WhatsAppIconProps) {
-  const tailSize = Math.max(4, Math.round(size * 0.28));
-  const glyphSize = Math.max(10, Math.round(size * 0.56));
-
+export function WhatsAppIcon({
+  size = 20,
+  color = '#FFFFFF',
+}: WhatsAppIconProps) {
   return (
-    <View
-      testID="whatsapp-icon"
-      style={[
-        styles.wrapper,
-        {
-          width: size,
-          height: size,
-        },
-      ]}
-    >
-      <View
-        style={[
-          styles.bubble,
-          {
-            width: size,
-            height: size,
-            borderRadius: size / 2,
-          },
-        ]}
-      >
-        <Text style={[styles.glyph, { fontSize: glyphSize }]}>✆</Text>
-      </View>
-      <View
-        style={[
-          styles.tail,
-          {
-            borderTopWidth: tailSize,
-            borderRightWidth: tailSize,
-          },
-        ]}
-      />
+    <View testID="whatsapp-icon">
+      <Icon source="whatsapp" size={size} color={color} />
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  wrapper: {
-    position: 'relative',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bubble: {
-    backgroundColor: '#25D366',
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  glyph: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    lineHeight: undefined,
-    includeFontPadding: false,
-  },
-  tail: {
-    position: 'absolute',
-    left: 0,
-    bottom: 0,
-    width: 0,
-    height: 0,
-    backgroundColor: 'transparent',
-    borderStyle: 'solid',
-    borderTopColor: '#FFFFFF',
-    borderRightColor: 'transparent',
-    transform: [{ rotate: '15deg' }],
-  },
-});

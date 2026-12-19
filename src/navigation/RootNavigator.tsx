@@ -1,6 +1,6 @@
 import React from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { StackHeader, StateView } from '../components/ui';
 import { RootStackParamList } from './types';
 import { TabNavigator } from './TabNavigator';
 import { DetailsScreen } from '../screens/DetailsScreen';
@@ -17,25 +17,31 @@ import { CustomerDetailsScreen } from '../screens/CustomerDetailsScreen';
 import { BrandsAndCategoriesScreen } from '../screens/BrandsAndCategoriesScreen';
 import { SearchByBarcodeScreen } from '../screens/SearchByBarcodeScreen';
 import { BarcodeVariantDetailsScreen } from '../screens/BarcodeVariantDetailsScreen';
+import { SettingsScreen } from '../screens/SettingsScreen';
 import { AuthScreen } from '../screens/AuthScreen';
 import { useAuth } from '../context/AuthContext';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
+
+function renderHeader(props: React.ComponentProps<typeof StackHeader>) {
+  return <StackHeader {...props} />;
+}
 
 export function RootNavigator() {
   const { isAuthenticated, isRestoring } = useAuth();
 
   if (isRestoring) {
     return (
-      <View style={styles.loadingContainer} testID="auth-restoring-screen">
-        <ActivityIndicator size="large" color="#1D4ED8" />
-        <Text style={styles.loadingText}>Restoring store session...</Text>
-      </View>
+      <StateView
+        loading
+        testID="auth-restoring-screen"
+        message="Restoring store session..."
+      />
     );
   }
 
   return (
-    <Stack.Navigator>
+    <Stack.Navigator screenOptions={{ header: renderHeader }}>
       {isAuthenticated ? (
         <>
           <Stack.Screen
@@ -43,6 +49,7 @@ export function RootNavigator() {
             component={TabNavigator}
             options={{ headerShown: false }}
           />
+          <Stack.Screen name="Settings" component={SettingsScreen} />
           <Stack.Screen name="Details" component={DetailsScreen} />
           <Stack.Screen
             name="AddProduct"
@@ -120,18 +127,3 @@ export function RootNavigator() {
     </Stack.Navigator>
   );
 }
-
-const styles = StyleSheet.create({
-  loadingContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#F1F5F9',
-    gap: 12,
-  },
-  loadingText: {
-    fontSize: 15,
-    color: '#475569',
-    fontWeight: '500',
-  },
-});

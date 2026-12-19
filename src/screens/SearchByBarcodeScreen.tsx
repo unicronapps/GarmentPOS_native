@@ -1,26 +1,22 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { Button, Surface } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { BarcodeScannerPanel } from '../components/billing/BarcodeScannerPanel';
+import { FormField, useHeaderOffset } from '../components/ui';
 import { STATIC_STORE_ID } from '../config/api';
 import { useAuth } from '../context/AuthContext';
 import { RootStackParamList } from '../navigation/types';
 import { fetchVariantByBarcode } from '../services/productService';
+import { colors } from '../theme';
+import { layout } from '../theme/layout';
 import { notifyScanError, notifyScanSuccess } from '../utils/scanFeedback';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SearchByBarcode'>;
 
 export function SearchByBarcodeScreen({ navigation }: Props) {
+  const headerOffset = useHeaderOffset();
   const { tenant, store, accessToken } = useAuth();
   const storeId = store?.id ?? tenant?.storeId ?? STATIC_STORE_ID;
 
@@ -161,9 +157,9 @@ export function SearchByBarcodeScreen({ navigation }: Props) {
   return (
     <SafeAreaView style={styles.safeArea} edges={['bottom']}>
       <KeyboardAvoidingView
-        style={styles.flex}
+        style={layout.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 80}
+        keyboardVerticalOffset={headerOffset}
       >
         <View style={styles.scannerArea}>
           <BarcodeScannerPanel
@@ -180,16 +176,15 @@ export function SearchByBarcodeScreen({ navigation }: Props) {
           />
         </View>
 
-        <View style={styles.bottomCard}>
-          <Text style={styles.label}>Or Enter Barcode Manually</Text>
-          <View style={styles.inputRow}>
-            <TextInput
+        <Surface elevation={3} style={styles.bottomCard}>
+          <View style={layout.rowTop}>
+            <FormField
               testID="barcode-search-input"
-              style={[
-                styles.input,
-                styles.flex,
-                errorMessage ? styles.inputError : null,
-              ]}
+              label="Or enter barcode manually"
+              icon="barcode"
+              style={layout.flex}
+              error={errorMessage}
+              errorTestID="barcode-search-error"
               value={barcodeInput}
               onChangeText={text => {
                 setBarcodeInput(text);
@@ -197,107 +192,35 @@ export function SearchByBarcodeScreen({ navigation }: Props) {
                   setErrorMessage(null);
                 }
               }}
-              placeholder="Enter barcode value"
-              placeholderTextColor="#94A3B8"
+              placeholder="Barcode value"
               autoCapitalize="none"
               returnKeyType="search"
               onSubmitEditing={handleManualSearch}
               editable={!isSearching}
             />
-            <Pressable
+            <Button
               testID="barcode-search-button"
+              mode="contained"
+              loading={isSearching}
               disabled={isSearching}
-              style={({ pressed }) => [
-                styles.searchButton,
-                pressed && styles.pressed,
-                isSearching && styles.disabled,
-              ]}
+              style={styles.searchButton}
               onPress={handleManualSearch}
             >
-              {isSearching ? (
-                <ActivityIndicator color="#FFFFFF" size="small" />
-              ) : (
-                <Text style={styles.searchButtonText}>Search</Text>
-              )}
-            </Pressable>
+              Search
+            </Button>
           </View>
-
-          {errorMessage ? (
-            <Text testID="barcode-search-error" style={styles.errorText}>
-              {errorMessage}
-            </Text>
-          ) : null}
-        </View>
+        </Surface>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#0F172A',
-  },
-  flex: {
-    flex: 1,
-  },
-  scannerArea: {
-    flex: 1,
-  },
+  safeArea: { flex: 1, backgroundColor: colors.surface },
+  scannerArea: { flex: 1, backgroundColor: colors.scannerBackground },
   bottomCard: {
-    backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
     padding: 16,
-    gap: 10,
-    borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
+    backgroundColor: colors.surface,
   },
-  label: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#334155',
-  },
-  inputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
-    fontSize: 14,
-    color: '#0F172A',
-    backgroundColor: '#F8FAFC',
-  },
-  inputError: {
-    borderColor: '#DC2626',
-  },
-  searchButton: {
-    backgroundColor: '#1D4ED8',
-    borderRadius: 10,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  searchButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  errorText: {
-    color: '#B91C1C',
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  pressed: {
-    opacity: 0.85,
-  },
-  disabled: {
-    opacity: 0.6,
-  },
+  searchButton: { marginTop: 8 },
 });

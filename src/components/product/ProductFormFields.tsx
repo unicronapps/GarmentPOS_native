@@ -1,11 +1,16 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Icon, IconButton, Text, TouchableRipple } from 'react-native-paper';
+import { colors } from '../../theme';
+import { layout } from '../../theme/layout';
 import {
   BrandRecord,
   CatalogItem,
   CatalogKind,
   CategoryRecord,
 } from '../../types/catalog';
+import { haptics } from '../../utils/feedback';
+import { FormField, Section } from '../ui';
 import { CatalogPickerModal } from './CatalogPickerModal';
 
 export interface ProductFormErrors {
@@ -49,6 +54,70 @@ interface ProductFormFieldsProps {
   onChangeLowStockLevel?: (value: string) => void;
 }
 
+/** Field-shaped button that opens the catalog picker. */
+function CatalogSelector({
+  kind,
+  label,
+  value,
+  disabled,
+  onOpen,
+  onClear,
+}: {
+  kind: 'category' | 'brand';
+  label: string;
+  value: string;
+  disabled: boolean;
+  onOpen: () => void;
+  onClear: () => void;
+}) {
+  return (
+    <View style={styles.selector}>
+      <TouchableRipple
+        testID={`product-${kind}-selector`}
+        borderless
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${value || 'not selected'}`}
+        style={styles.selectorTouch}
+        onPress={() => {
+          haptics.tap();
+          onOpen();
+        }}
+      >
+        <View style={styles.selectorContent}>
+          <View style={layout.flex}>
+            <Text variant="labelSmall" style={layout.muted}>
+              {label}
+            </Text>
+            <Text
+              variant="bodyLarge"
+              numberOfLines={1}
+              style={value ? null : layout.muted}
+            >
+              {value || 'Select'}
+            </Text>
+          </View>
+          {value ? null : (
+            <Icon source="menu-down" size={22} color={colors.textSecondary} />
+          )}
+        </View>
+      </TouchableRipple>
+      {value ? (
+        <IconButton
+          testID={`product-${kind}-clear`}
+          icon="close-circle"
+          size={18}
+          iconColor={colors.textMuted}
+          style={styles.clear}
+          accessibilityLabel={`Clear ${kind}`}
+          disabled={disabled}
+          onPress={onClear}
+        />
+      ) : null}
+    </View>
+  );
+}
+
 export function ProductFormFields({
   name,
   category,
@@ -89,222 +158,133 @@ export function ProductFormFields({
 
   return (
     <>
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Product Details</Text>
+      <Section title="Product Details" icon="tshirt-crew-outline">
+        <FormField
+          testID="product-name-input"
+          label="Product Name *"
+          error={errors.name}
+          errorTestID="error-name"
+          value={name}
+          onChangeText={onChangeName}
+          placeholder="e.g. Cotton Slim Fit Shirt"
+          editable={!disabled}
+        />
 
-        <View style={styles.fieldGroup}>
-          <Text style={styles.label}>Product Name *</Text>
-          <TextInput
-            testID="product-name-input"
-            style={[styles.input, errors.name ? styles.inputError : null]}
-            value={name}
-            onChangeText={onChangeName}
-            placeholder="e.g. Cotton Slim Fit Shirt"
-            placeholderTextColor="#94A3B8"
+        <View style={layout.rowTop}>
+          {onSelectCategory ? (
+            <CatalogSelector
+              kind="category"
+              label="Category"
+              value={displayCategory}
+              disabled={disabled}
+              onOpen={() => setPickerKind('categories')}
+              onClear={() => onSelectCategory(null)}
+            />
+          ) : (
+            <FormField
+              testID="product-category-input"
+              label="Category"
+              style={layout.flex}
+              value={category}
+              onChangeText={onChangeCategory}
+              placeholder="e.g. Shirts"
+              editable={!disabled}
+            />
+          )}
+          {onSelectBrand ? (
+            <CatalogSelector
+              kind="brand"
+              label="Brand"
+              value={displayBrand}
+              disabled={disabled}
+              onOpen={() => setPickerKind('brands')}
+              onClear={() => onSelectBrand(null)}
+            />
+          ) : (
+            <FormField
+              testID="product-brand-input"
+              label="Brand"
+              style={layout.flex}
+              value={brand}
+              onChangeText={onChangeBrand}
+              placeholder="e.g. Raymond"
+              editable={!disabled}
+            />
+          )}
+        </View>
+
+        <View style={layout.rowTop}>
+          <FormField
+            testID="product-hsn-input"
+            label="HSN Code"
+            style={layout.flex}
+            value={hsnCode}
+            onChangeText={onChangeHsnCode}
+            placeholder="e.g. 6205"
+            keyboardType="number-pad"
             editable={!disabled}
           />
-          {errors.name ? (
-            <Text testID="error-name" style={styles.errorText}>
-              {errors.name}
-            </Text>
-          ) : null}
+          <FormField
+            testID="product-gst-input"
+            label="GST Rate"
+            suffix="%"
+            style={layout.flex}
+            error={errors.gstRate}
+            errorTestID="error-gst"
+            value={gstRate}
+            onChangeText={onChangeGstRate}
+            placeholder="5 or 12"
+            keyboardType="decimal-pad"
+            editable={!disabled}
+          />
         </View>
+      </Section>
 
-        <View style={styles.twoColRow}>
-          <View style={[styles.fieldGroup, styles.flex]}>
-            <Text style={styles.label}>Category</Text>
-            {onSelectCategory ? (
-              <View style={styles.selectorRow}>
-                <Pressable
-                  testID="product-category-selector"
-                  disabled={disabled}
-                  style={styles.selectorButton}
-                  onPress={() => setPickerKind('categories')}
-                >
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.selectorText,
-                      !displayCategory && styles.selectorPlaceholder,
-                    ]}
-                  >
-                    {displayCategory || 'Select category'}
-                  </Text>
-                  <Text style={styles.selectorChevron}>▾</Text>
-                </Pressable>
-                {displayCategory ? (
-                  <Pressable
-                    testID="product-category-clear"
-                    disabled={disabled}
-                    style={styles.clearChip}
-                    onPress={() => onSelectCategory(null)}
-                  >
-                    <Text style={styles.clearChipText}>✕</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            ) : (
-              <TextInput
-                testID="product-category-input"
-                style={styles.input}
-                value={category}
-                onChangeText={onChangeCategory}
-                placeholder="e.g. Shirts"
-                placeholderTextColor="#94A3B8"
-                editable={!disabled}
-              />
-            )}
-          </View>
-          <View style={[styles.fieldGroup, styles.flex]}>
-            <Text style={styles.label}>Brand</Text>
-            {onSelectBrand ? (
-              <View style={styles.selectorRow}>
-                <Pressable
-                  testID="product-brand-selector"
-                  disabled={disabled}
-                  style={styles.selectorButton}
-                  onPress={() => setPickerKind('brands')}
-                >
-                  <Text
-                    numberOfLines={1}
-                    style={[
-                      styles.selectorText,
-                      !displayBrand && styles.selectorPlaceholder,
-                    ]}
-                  >
-                    {displayBrand || 'Select brand'}
-                  </Text>
-                  <Text style={styles.selectorChevron}>▾</Text>
-                </Pressable>
-                {displayBrand ? (
-                  <Pressable
-                    testID="product-brand-clear"
-                    disabled={disabled}
-                    style={styles.clearChip}
-                    onPress={() => onSelectBrand(null)}
-                  >
-                    <Text style={styles.clearChipText}>✕</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            ) : (
-              <TextInput
-                testID="product-brand-input"
-                style={styles.input}
-                value={brand}
-                onChangeText={onChangeBrand}
-                placeholder="e.g. Raymond"
-                placeholderTextColor="#94A3B8"
-                editable={!disabled}
-              />
-            )}
-          </View>
-        </View>
-
-        <View style={styles.twoColRow}>
-          <View style={[styles.fieldGroup, styles.flex]}>
-            <Text style={styles.label}>HSN Code</Text>
-            <TextInput
-              testID="product-hsn-input"
-              style={styles.input}
-              value={hsnCode}
-              onChangeText={onChangeHsnCode}
-              placeholder="e.g. 6205"
-              placeholderTextColor="#94A3B8"
-              keyboardType="number-pad"
-              editable={!disabled}
-            />
-          </View>
-          <View style={[styles.fieldGroup, styles.flex]}>
-            <Text style={styles.label}>GST Rate (%)</Text>
-            <TextInput
-              testID="product-gst-input"
-              style={[styles.input, errors.gstRate ? styles.inputError : null]}
-              value={gstRate}
-              onChangeText={onChangeGstRate}
-              placeholder="e.g. 5 or 12"
-              placeholderTextColor="#94A3B8"
-              keyboardType="decimal-pad"
-              editable={!disabled}
-            />
-            {errors.gstRate ? (
-              <Text testID="error-gst" style={styles.errorText}>
-                {errors.gstRate}
-              </Text>
-            ) : null}
-          </View>
-        </View>
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Default Pricing</Text>
-        <View style={styles.twoColRow}>
-          <View style={[styles.fieldGroup, styles.flex]}>
-            <Text style={styles.label}>MRP</Text>
-            <TextInput
-              testID="product-mrp-input"
-              style={[styles.input, errors.mrp ? styles.inputError : null]}
-              value={mrp}
-              onChangeText={onChangeMrp}
-              placeholder="0.00"
-              placeholderTextColor="#94A3B8"
-              keyboardType="decimal-pad"
-              editable={!disabled}
-            />
-            {errors.mrp ? (
-              <Text testID="error-mrp" style={styles.errorText}>
-                {errors.mrp}
-              </Text>
-            ) : null}
-          </View>
-
-          <View style={[styles.fieldGroup, styles.flex]}>
-            <Text style={styles.label}>Selling Price *</Text>
-            <TextInput
-              testID="product-selling-input"
-              style={[
-                styles.input,
-                errors.sellingPrice ? styles.inputError : null,
-              ]}
-              value={sellingPrice}
-              onChangeText={onChangeSellingPrice}
-              placeholder="0.00"
-              placeholderTextColor="#94A3B8"
-              keyboardType="decimal-pad"
-              editable={!disabled}
-            />
-            {errors.sellingPrice ? (
-              <Text testID="error-selling-price" style={styles.errorText}>
-                {errors.sellingPrice}
-              </Text>
-            ) : null}
-          </View>
+      <Section title="Default Pricing" icon="currency-inr">
+        <View style={layout.rowTop}>
+          <FormField
+            testID="product-mrp-input"
+            label="MRP"
+            prefix="₹"
+            style={layout.flex}
+            error={errors.mrp}
+            errorTestID="error-mrp"
+            value={mrp}
+            onChangeText={onChangeMrp}
+            placeholder="0.00"
+            keyboardType="decimal-pad"
+            editable={!disabled}
+          />
+          <FormField
+            testID="product-selling-input"
+            label="Selling Price *"
+            prefix="₹"
+            style={layout.flex}
+            error={errors.sellingPrice}
+            errorTestID="error-selling-price"
+            value={sellingPrice}
+            onChangeText={onChangeSellingPrice}
+            placeholder="0.00"
+            keyboardType="decimal-pad"
+            editable={!disabled}
+          />
         </View>
 
         {showLowStockLevel ? (
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Low-Stock Alert Level</Text>
-            <TextInput
-              testID="product-low-stock-input"
-              style={[
-                styles.input,
-                errors.lowStockLevel ? styles.inputError : null,
-              ]}
-              value={lowStockLevel}
-              onChangeText={onChangeLowStockLevel}
-              placeholder="e.g. 3"
-              placeholderTextColor="#94A3B8"
-              keyboardType="number-pad"
-              editable={!disabled}
-            />
-            {errors.lowStockLevel ? (
-              <Text testID="error-low-stock" style={styles.errorText}>
-                {errors.lowStockLevel}
-              </Text>
-            ) : null}
-          </View>
+          <FormField
+            testID="product-low-stock-input"
+            label="Low-Stock Alert Level"
+            suffix="pcs"
+            error={errors.lowStockLevel}
+            errorTestID="error-low-stock"
+            value={lowStockLevel}
+            onChangeText={onChangeLowStockLevel}
+            placeholder="e.g. 3"
+            keyboardType="number-pad"
+            editable={!disabled}
+          />
         ) : null}
-      </View>
+      </Section>
 
       {pickerKind ? (
         <CatalogPickerModal
@@ -312,7 +292,9 @@ export function ProductFormFields({
           kind={pickerKind}
           items={pickerKind === 'categories' ? categories : brands}
           selectedId={pickerKind === 'categories' ? categoryId : brandId}
-          selectedName={pickerKind === 'categories' ? displayCategory : displayBrand}
+          selectedName={
+            pickerKind === 'categories' ? displayCategory : displayBrand
+          }
           loading={catalogLoading}
           error={catalogError}
           onSelect={item => {
@@ -331,95 +313,22 @@ export function ProductFormFields({
 }
 
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    gap: 14,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  fieldGroup: {
-    gap: 6,
-  },
-  twoColRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#334155',
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: '#0F172A',
-    backgroundColor: '#F8FAFC',
-  },
-  selectorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  selectorButton: {
+  selector: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
+    borderColor: '#A9B4C4',
     borderRadius: 10,
+    backgroundColor: colors.surface,
+  },
+  selectorTouch: { flex: 1, borderRadius: 10 },
+  selectorContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 50,
     paddingHorizontal: 12,
-    paddingVertical: 11,
-    backgroundColor: '#F8FAFC',
-    gap: 6,
+    paddingVertical: 4,
   },
-  selectorText: {
-    flex: 1,
-    fontSize: 14,
-    color: '#0F172A',
-    fontWeight: '500',
-  },
-  selectorPlaceholder: {
-    color: '#94A3B8',
-    fontWeight: '400',
-  },
-  selectorChevron: {
-    fontSize: 12,
-    color: '#64748B',
-  },
-  clearChip: {
-    borderWidth: 1,
-    borderColor: '#FECACA',
-    backgroundColor: '#FEF2F2',
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 10,
-  },
-  clearChipText: {
-    fontSize: 12,
-    color: '#DC2626',
-    fontWeight: '700',
-  },
-  inputError: {
-    borderColor: '#DC2626',
-  },
-  errorText: {
-    color: '#B91C1C',
-    fontSize: 12,
-    fontWeight: '500',
-  },
+  clear: { margin: 0 },
 });

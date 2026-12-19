@@ -1,19 +1,20 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { CompositeScreenProps } from '@react-navigation/native';
 import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { Text } from 'react-native-paper';
+import {
+  Pill,
+  RowCard,
+  SearchField,
+  StateView,
+  StatTile,
+} from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { fetchCustomers } from '../services/customerService';
+import { layout } from '../theme/layout';
 import { CustomerRecord } from '../types/billing';
 
 type Props = CompositeScreenProps<
@@ -81,95 +82,81 @@ export function CustomersScreen({ navigation }: Props) {
   );
 
   return (
-    <View style={styles.container}>
-      <View style={styles.headerCard}>
-        <Text style={styles.title}>Customers & Loyalty</Text>
-        <View style={styles.summaryRow}>
-          <View style={styles.statBadge}>
-            <Text style={styles.statLabel}>Customers</Text>
-            <Text style={styles.statValue} testID="customers-total-count">
-              {filteredCustomers.length}
-            </Text>
-          </View>
-          <View style={styles.statBadge}>
-            <Text style={styles.statLabel}>Total Points</Text>
-            <Text style={styles.statValue} testID="customers-total-points">
-              {totalLoyaltyPoints} pts
-            </Text>
-          </View>
+    <View style={layout.screen}>
+      <View style={layout.header}>
+        <View style={styles.stats}>
+          <StatTile label="Customers" valueTestID="customers-total-count">
+            {filteredCustomers.length}
+          </StatTile>
+          <StatTile
+            label="Total Points"
+            tone="success"
+            valueTestID="customers-total-points"
+          >
+            {totalLoyaltyPoints} pts
+          </StatTile>
         </View>
-
-        <TextInput
+        <SearchField
           testID="customers-search-input"
-          style={styles.searchInput}
           value={searchText}
           onChangeText={setSearchText}
-          placeholder="Search by customer name or phone"
-          placeholderTextColor="#94A3B8"
-          autoCapitalize="none"
+          placeholder="Search by name or phone"
         />
       </View>
 
       {loading && customers.length === 0 ? (
-        <View style={styles.centeredBox} testID="customers-loading">
-          <ActivityIndicator size="large" color="#1D4ED8" />
-          <Text style={styles.mutedText}>Loading customers...</Text>
-        </View>
+        <StateView
+          loading
+          testID="customers-loading"
+          message="Loading customers..."
+        />
       ) : error && customers.length === 0 ? (
-        <View style={styles.centeredBox} testID="customers-error">
-          <Text style={styles.errorText}>{error}</Text>
-          <Pressable
-            testID="customers-retry-button"
-            style={styles.retryButton}
-            onPress={loadCustomers}
-          >
-            <Text style={styles.retryButtonText}>Retry</Text>
-          </Pressable>
-        </View>
+        <StateView
+          testID="customers-error"
+          tone="danger"
+          icon="cloud-alert-outline"
+          message={error}
+          actionTestID="customers-retry-button"
+          onRetry={loadCustomers}
+        />
       ) : (
         <FlatList
           data={filteredCustomers}
           keyExtractor={item => item.id}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={layout.listContent}
+          keyboardShouldPersistTaps="handled"
           refreshing={loading}
           onRefresh={loadCustomers}
           ListEmptyComponent={
-            <View style={styles.centeredBox} testID="customers-empty">
-              <Text style={styles.mutedText}>
-                No customers found for this store yet.
-              </Text>
-            </View>
+            <StateView
+              testID="customers-empty"
+              icon="account-group-outline"
+              message="No customers found for this store yet."
+            />
           }
           renderItem={({ item }) => (
-            <Pressable
+            <RowCard
               testID={`customer-row-${item.id}`}
-              style={({ pressed }) => [
-                styles.customerCard,
-                pressed && styles.pressed,
-              ]}
+              icon="account-outline"
               onPress={() =>
                 navigation.navigate('CustomerDetails', {
                   customerId: item.id,
                   customerName: item.name ?? item.phone,
                 })
               }
-            >
-              <View style={styles.flex}>
-                <Text style={styles.customerName}>
-                  {item.name || 'Unnamed Customer'}
-                </Text>
-                <Text style={styles.customerPhone}>{item.phone}</Text>
-              </View>
-              <View style={styles.pointsBadge}>
-                <Text
-                  style={styles.pointsText}
-                  testID={`customer-points-${item.id}`}
-                >
+              right={
+                <Pill tone="success" testID={`customer-points-${item.id}`}>
                   {item.points_balance} pts
-                </Text>
-                <Text style={styles.pointsSubtext}>Loyalty & bills ›</Text>
-              </View>
-            </Pressable>
+                </Pill>
+              }
+            >
+              <Text variant="titleSmall" style={layout.bold}>
+                {item.name || 'Unnamed Customer'}
+              </Text>
+              <Text variant="bodyMedium" style={layout.muted}>
+                {item.phone}
+              </Text>
+            </RowCard>
           )}
         />
       )}
@@ -178,138 +165,5 @@ export function CustomersScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 16,
-    gap: 12,
-    backgroundColor: '#F1F5F9',
-  },
-  flex: {
-    flex: 1,
-    gap: 2,
-  },
-  headerCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    gap: 10,
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  summaryRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  statBadge: {
-    flex: 1,
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  statLabel: {
-    fontSize: 12,
-    color: '#1E40AF',
-    fontWeight: '600',
-  },
-  statValue: {
-    fontSize: 14,
-    color: '#0F172A',
-    fontWeight: '700',
-  },
-  searchInput: {
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    fontSize: 14,
-    color: '#0F172A',
-    backgroundColor: '#F8FAFC',
-  },
-  listContent: {
-    gap: 10,
-    paddingBottom: 24,
-    flexGrow: 1,
-  },
-  customerCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  customerName: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  customerPhone: {
-    fontSize: 13,
-    color: '#64748B',
-  },
-  pointsBadge: {
-    alignItems: 'flex-end',
-    gap: 2,
-  },
-  pointsText: {
-    backgroundColor: '#DCFCE7',
-    color: '#166534',
-    fontSize: 13,
-    fontWeight: '700',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    overflow: 'hidden',
-  },
-  pointsSubtext: {
-    fontSize: 11,
-    color: '#1D4ED8',
-    fontWeight: '600',
-  },
-  centeredBox: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-    gap: 10,
-  },
-  mutedText: {
-    fontSize: 14,
-    color: '#64748B',
-    textAlign: 'center',
-  },
-  errorText: {
-    fontSize: 14,
-    color: '#B91C1C',
-    textAlign: 'center',
-  },
-  retryButton: {
-    backgroundColor: '#1D4ED8',
-    borderRadius: 10,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-  },
-  retryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  pressed: {
-    opacity: 0.85,
-  },
+  stats: { flexDirection: 'row', gap: 10 },
 });

@@ -1,23 +1,33 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   Image,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { Button, IconButton, Text } from 'react-native-paper';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  AppModal,
+  InfoRow,
+  Pill,
+  Section,
+  SelectChip,
+  StateView,
+} from '../components/ui';
 import { RootStackParamList } from '../navigation/types';
 import { useAuth } from '../context/AuthContext';
 import { useProduct } from '../hooks/useProduct';
 import { deleteProduct } from '../services/productService';
 import { printLabels } from '../services/labelPrinterService';
+import { colors, radius, Tone, tones } from '../theme';
+import { layout } from '../theme/layout';
 import { ProductVariantDetail } from '../types/product';
+import { haptics, notifyError, notifySuccess } from '../utils/feedback';
+import { formatPrice } from '../utils/format';
 import { getVariantCellKey } from '../utils/variantGrid';
 import { VariantOtherBarcodesSection } from '../components/product/VariantOtherBarcodesSection';
 
@@ -40,11 +50,20 @@ const SWATCH_COLORS: Record<string, string> = {
   beige: '#D6D3D1',
 };
 
-function formatCurrency(value: number | null): string {
-  if (value === null || !Number.isFinite(value)) {
-    return '—';
+function getStockStatus(variant: ProductVariantDetail): {
+  label: string;
+  tone: Tone;
+} {
+  if (!variant.is_active) {
+    return { label: 'Inactive', tone: 'neutral' };
   }
-  return `₹${value.toFixed(value % 1 === 0 ? 0 : 2)}`;
+  if (variant.stock_qty === 0) {
+    return { label: '✕ Out', tone: 'danger' };
+  }
+  if (variant.stock_qty > 0 && variant.stock_qty <= variant.low_stock_level) {
+    return { label: '⚠ Low', tone: 'warning' };
+  }
+  return { label: 'OK', tone: 'success' };
 }
 
 function isRenderableUri(uri: string): boolean {
@@ -185,9 +204,14 @@ export function ProductDetailsScreen({ navigation, route }: Props) {
         { [variant.id]: copies },
       );
 
-      Alert.alert(
+      notifySuccess(
         'Label Queued',
         `Queued ${result.totalLabels} label(s) for ${variant.colour} / ${variant.size} (${variant.barcode}).`,
+      );
+    } catch (err) {
+      notifyError(
+        'Print Failed',
+        err instanceof Error ? err.message : 'Unable to print labels.',
       );
     } finally {
       setIsPrinting(false);
@@ -210,11 +234,12 @@ export function ProductDetailsScreen({ navigation, route }: Props) {
             setIsDeleting(true);
             try {
               await deleteProduct(product.product.id, accessToken);
+              notifySuccess('Product deleted', product.product.name);
               if (navigation.canGoBack()) {
                 navigation.goBack();
               }
             } catch (err) {
-              Alert.alert(
+              notifyError(
                 'Delete Failed',
                 err instanceof Error
                   ? err.message
@@ -231,54 +256,42 @@ export function ProductDetailsScreen({ navigation, route }: Props) {
 
   if (loading && !product) {
     return (
-      <SafeAreaView style={styles.centeredContainer} testID="product-loading">
-        <ActivityIndicator size="large" color="#1D4ED8" />
-        <Text style={styles.stateMessage}>Loading product details...</Text>
-      </SafeAreaView>
+      <StateView
+        loading
+        testID="product-loading"
+        message="Loading product details..."
+      />
     );
   }
 
   if (error && !product) {
     return (
-      <SafeAreaView style={styles.centeredContainer} testID="product-error">
-        <Text style={styles.errorTitle}>Unable to Load Product</Text>
-        <Text style={styles.stateMessage}>{error}</Text>
-        <Pressable
-          testID="product-retry-button"
-          style={styles.primaryButton}
-          onPress={refetch}
-        >
-          <Text style={styles.primaryButtonText}>Retry</Text>
-        </Pressable>
-      </SafeAreaView>
+      <StateView
+        testID="product-error"
+        tone="danger"
+        icon="cloud-alert-outline"
+        title="Unable to Load Product"
+        message={error}
+        actionTestID="product-retry-button"
+        onRetry={refetch}
+      />
     );
   }
 
   if (notFound || !product) {
     return (
-      <SafeAreaView style={styles.centeredContainer} testID="product-not-found">
-        <Text style={styles.errorTitle}>Product Not Found</Text>
-        <Text style={styles.stateMessage}>
-          We could not find a product with ID &quot;{productId}&quot;.
-        </Text>
-        <View style={styles.rowActions}>
-          <Pressable
-            testID="product-retry-button"
-            style={styles.secondaryButton}
-            onPress={refetch}
-          >
-            <Text style={styles.secondaryButtonText}>Retry</Text>
-          </Pressable>
-          {navigation.canGoBack() ? (
-            <Pressable
-              style={styles.primaryButton}
-              onPress={() => navigation.goBack()}
-            >
-              <Text style={styles.primaryButtonText}>Go Back</Text>
-            </Pressable>
-          ) : null}
-        </View>
-      </SafeAreaView>
+      <StateView
+        testID="product-not-found"
+        icon="magnify-close"
+        title="Product Not Found"
+        message={`We could not find a product with ID "${productId}".`}
+        actionTestID="product-retry-button"
+        onRetry={refetch}
+      >
+        {navigation.canGoBack() ? (
+          <Button onPress={() => navigation.goBack()}>Go Back</Button>
+        ) : null}
+      </StateView>
     );
   }
 
@@ -286,187 +299,159 @@ export function ProductDetailsScreen({ navigation, route }: Props) {
     SWATCH_COLORS[selectedColour.trim().toLowerCase()] ?? '#CBD5E1';
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['bottom']}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+    <SafeAreaView style={layout.screen} edges={['bottom']}>
+      <ScrollView contentContainerStyle={layout.scrollContent}>
         {/* Header Photo + Colour Switcher */}
-        <View style={styles.card}>
+        <Section>
           <View style={styles.photoBox} testID="product-photo-box">
-            {activePhotoUri ? (
-              isRenderableUri(activePhotoUri) ? (
-                <Image
-                  source={{ uri: activePhotoUri }}
-                  style={styles.photoImage}
-                  resizeMode="cover"
-                />
-              ) : (
-                <View style={styles.mockPhotoContainer}>
-                  <View
-                    style={[styles.swatchCircle, { backgroundColor: swatchBg }]}
-                  />
-                  <Text style={styles.mockPhotoTitle}>
-                    {selectedColour} Garment Photo
-                  </Text>
-                  <Text style={styles.mockPhotoUri} numberOfLines={1}>
-                    {activePhotoUri.split('/').pop()}
-                  </Text>
-                </View>
-              )
+            {activePhotoUri && isRenderableUri(activePhotoUri) ? (
+              <Image
+                source={{ uri: activePhotoUri }}
+                style={styles.photoImage}
+                resizeMode="cover"
+              />
             ) : (
-              <View style={styles.mockPhotoContainer}>
+              <View style={styles.photoPlaceholder}>
                 <View
                   style={[styles.swatchCircle, { backgroundColor: swatchBg }]}
                 />
-                <Text style={styles.noPhotoText}>
-                  No photo for {selectedColour || 'this colour'}
+                <Text variant="titleSmall">
+                  {activePhotoUri
+                    ? `${selectedColour} Garment Photo`
+                    : `No photo for ${selectedColour || 'this colour'}`}
                 </Text>
+                {activePhotoUri ? (
+                  <Text
+                    variant="bodySmall"
+                    style={layout.muted}
+                    numberOfLines={1}
+                  >
+                    {activePhotoUri.split('/').pop()}
+                  </Text>
+                ) : null}
               </View>
             )}
           </View>
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            <View style={styles.colourPillsRow}>
-              {colours.map(colour => {
-                const isSelected =
-                  colour.trim().toLowerCase() ===
-                  selectedColour.trim().toLowerCase();
-                return (
-                  <Pressable
-                    key={colour}
-                    testID={`detail-colour-chip-${colour}`}
-                    onPress={() => setSelectedColour(colour)}
-                    style={[
-                      styles.colourPill,
-                      isSelected && styles.colourPillSelected,
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.colourPillText,
-                        isSelected && styles.colourPillTextSelected,
-                      ]}
-                    >
-                      {colour}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+            <View style={layout.row}>
+              {colours.map(colour => (
+                <SelectChip
+                  key={colour}
+                  testID={`detail-colour-chip-${colour}`}
+                  selected={
+                    colour.trim().toLowerCase() ===
+                    selectedColour.trim().toLowerCase()
+                  }
+                  onPress={() => setSelectedColour(colour)}
+                >
+                  {colour}
+                </SelectChip>
+              ))}
             </View>
           </ScrollView>
-        </View>
+        </Section>
 
         {/* Product Info */}
-        <View style={styles.card}>
-          <View style={styles.titleRow}>
-            <View style={styles.flex}>
-              <Text style={styles.productName} testID="detail-product-name">
+        <Section>
+          <View style={layout.rowTop}>
+            <View style={layout.flex}>
+              <Text
+                variant="titleLarge"
+                style={layout.bold}
+                testID="detail-product-name"
+              >
                 {product.product.name}
               </Text>
-              <Text style={styles.productSub}>
+              <Text variant="bodyMedium" style={layout.muted}>
                 {[product.product.brand, product.product.category]
                   .filter(Boolean)
                   .join(' • ') || 'Uncategorized'}
               </Text>
             </View>
-            <View style={styles.headerActionGroup}>
-              <Pressable
-                testID="edit-product-button"
-                style={styles.editButton}
-                onPress={() =>
-                  navigation.navigate('EditProduct', {
-                    productId: product.product.id,
-                  })
-                }
-              >
-                <Text style={styles.editButtonText}>Edit</Text>
-              </Pressable>
-              <Pressable
-                testID="delete-product-button"
-                disabled={isDeleting}
-                style={styles.deleteButton}
-                onPress={handleDeleteProduct}
-              >
-                <Text style={styles.deleteButtonText}>
-                  {isDeleting ? '...' : 'Delete'}
-                </Text>
-              </Pressable>
-            </View>
+            <IconButton
+              testID="edit-product-button"
+              icon="pencil-outline"
+              mode="contained-tonal"
+              size={20}
+              style={styles.iconButton}
+              accessibilityLabel="Edit product"
+              onPress={() =>
+                navigation.navigate('EditProduct', {
+                  productId: product.product.id,
+                })
+              }
+            />
+            <IconButton
+              testID="delete-product-button"
+              icon="trash-can-outline"
+              mode="contained-tonal"
+              size={20}
+              iconColor={colors.danger}
+              containerColor={colors.dangerContainer}
+              style={styles.iconButton}
+              accessibilityLabel="Delete product"
+              loading={isDeleting}
+              disabled={isDeleting}
+              onPress={handleDeleteProduct}
+            />
           </View>
 
-          <View style={styles.infoGrid}>
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Selling Price</Text>
-              <Text style={styles.infoValue} testID="detail-selling-price">
-                {formatCurrency(product.product.selling_price)}
-              </Text>
-            </View>
-
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>MRP</Text>
-              <Text style={styles.infoValue} testID="detail-mrp">
-                {formatCurrency(product.product.mrp)}
-              </Text>
-            </View>
-
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>HSN Code</Text>
-              <Text style={styles.infoValue} testID="detail-hsn-code">
-                {product.product.hsn_code || '—'}
-              </Text>
-            </View>
-
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>GST Rate</Text>
-              <Text style={styles.infoValue} testID="detail-gst-rate">
-                {product.product.gst_rate !== null
-                  ? `${product.product.gst_rate}%`
-                  : '—'}
-              </Text>
-            </View>
-
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Low-Stock Threshold</Text>
-              <Text style={styles.infoValue}>
-                {product.product.low_stock_level} pcs
-              </Text>
-            </View>
+          <View style={layout.stack}>
+            <InfoRow
+              label="Selling Price"
+              emphasis
+              valueTestID="detail-selling-price"
+            >
+              {formatPrice(product.product.selling_price)}
+            </InfoRow>
+            <InfoRow label="MRP" valueTestID="detail-mrp">
+              {formatPrice(product.product.mrp)}
+            </InfoRow>
+            <InfoRow label="HSN Code" valueTestID="detail-hsn-code">
+              {product.product.hsn_code || '—'}
+            </InfoRow>
+            <InfoRow label="GST Rate" valueTestID="detail-gst-rate">
+              {product.product.gst_rate !== null
+                ? `${product.product.gst_rate}%`
+                : '—'}
+            </InfoRow>
+            <InfoRow label="Low-Stock Threshold">
+              {product.product.low_stock_level} pcs
+            </InfoRow>
           </View>
-        </View>
+        </Section>
 
         {/* Read-Only Stock Grid */}
-        <View style={styles.card}>
-          <View style={styles.stockHeaderRow}>
-            <Text style={styles.sectionTitle}>Stock Matrix</Text>
-            <View style={styles.totalBadge}>
-              <Text style={styles.totalBadgeText} testID="detail-total-pieces">
-                Total: {totalActivePieces} pcs
-                {inactivePieces > 0 ? ` (+${inactivePieces} inactive)` : ''}
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.legendRow}>
-            <View style={[styles.legendChip, styles.cellNormal]}>
-              <Text style={styles.legendText}>OK</Text>
-            </View>
-            <View style={[styles.legendChip, styles.cellLow]}>
-              <Text style={styles.legendTextLow}>⚠ Low</Text>
-            </View>
-            <View style={[styles.legendChip, styles.cellOut]}>
-              <Text style={styles.legendTextOut}>✕ Out</Text>
-            </View>
-            <View style={[styles.legendChip, styles.cellInactive]}>
-              <Text style={styles.legendTextInactive}>Inactive</Text>
-            </View>
+        <Section
+          title="Stock Matrix"
+          icon="grid"
+          right={
+            <Pill tone="primary" testID="detail-total-pieces">
+              Total: {totalActivePieces} pcs
+              {inactivePieces > 0 ? ` (+${inactivePieces} inactive)` : ''}
+            </Pill>
+          }
+        >
+          <View style={layout.wrap}>
+            <Pill tone="success">OK</Pill>
+            <Pill tone="warning">⚠ Low</Pill>
+            <Pill tone="danger">✕ Out</Pill>
+            <Pill tone="neutral">Inactive</Pill>
           </View>
 
           <View style={styles.gridFrame}>
             <View style={styles.fixedColumn}>
-              <View style={[styles.headerCell, styles.fixedHeaderCell]}>
-                <Text style={styles.headerText}>Colour</Text>
+              <View style={styles.headerCell}>
+                <Text variant="labelLarge">Colour</Text>
               </View>
               {colours.map(colour => (
                 <View key={colour} style={styles.fixedRowCell}>
-                  <Text style={styles.colourLabel} numberOfLines={1}>
+                  <Text
+                    variant="titleSmall"
+                    style={layout.bold}
+                    numberOfLines={2}
+                  >
                     {colour}
                   </Text>
                 </View>
@@ -481,7 +466,9 @@ export function ProductDetailsScreen({ navigation, route }: Props) {
                       key={size}
                       style={[styles.headerCell, styles.sizeHeaderCell]}
                     >
-                      <Text style={styles.headerText}>{size}</Text>
+                      <Text variant="labelLarge" numberOfLines={1}>
+                        {size}
+                      </Text>
                     </View>
                   ))}
                 </View>
@@ -497,63 +484,50 @@ export function ProductDetailsScreen({ navigation, route }: Props) {
                           <View
                             key={`${colour}-${size}`}
                             testID={`detail-cell-missing-${colour}-${size}`}
-                            style={[styles.stockCell, styles.cellMissing]}
+                            style={styles.stockCell}
                           >
-                            <Text style={styles.missingDash}>–</Text>
+                            <Text style={layout.muted}>–</Text>
                           </View>
                         );
                       }
 
-                      const isInactive = !variant.is_active;
-                      const isOut = !isInactive && variant.stock_qty === 0;
-                      const isLow =
-                        !isInactive &&
-                        variant.stock_qty > 0 &&
-                        variant.stock_qty <= variant.low_stock_level;
-
-                      const cellStyle = isInactive
-                        ? styles.cellInactive
-                        : isOut
-                          ? styles.cellOut
-                          : isLow
-                            ? styles.cellLow
-                            : styles.cellNormal;
-
-                      const statusLabel = isInactive
-                        ? 'Inactive'
-                        : isOut
-                          ? '✕ Out'
-                          : isLow
-                            ? '⚠ Low'
-                            : 'OK';
-
-                      const statusTextStyle = isInactive
-                        ? styles.legendTextInactive
-                        : isOut
-                          ? styles.legendTextOut
-                          : isLow
-                            ? styles.legendTextLow
-                            : styles.legendText;
+                      const status = getStockStatus(variant);
+                      const tone = tones[status.tone];
 
                       return (
-                        <Pressable
-                          key={variant.id}
-                          testID={`detail-cell-${colour}-${size}`}
-                          style={[styles.stockCell, cellStyle]}
-                          onPress={() => {
-                            setSelectedVariant(variant);
-                          }}
-                        >
-                          <Text style={styles.stockQtyText}>
-                            {variant.stock_qty}
-                          </Text>
-                          <Text
-                            testID={`detail-cell-status-${colour}-${size}`}
-                            style={[styles.statusTag, statusTextStyle]}
+                        <View key={variant.id} style={styles.stockCell}>
+                          <Pressable
+                            testID={`detail-cell-${colour}-${size}`}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${colour} ${size}, ${variant.stock_qty} in stock`}
+                            style={({ pressed }) => [
+                              styles.stockTile,
+                              { backgroundColor: tone.container },
+                              pressed && styles.pressed,
+                            ]}
+                            onPress={() => {
+                              haptics.tap();
+                              setSelectedVariant(variant);
+                            }}
                           >
-                            {statusLabel}
-                          </Text>
-                        </Pressable>
+                            <Text
+                              variant="titleMedium"
+                              style={[
+                                layout.amount,
+                                { color: tone.foreground },
+                              ]}
+                            >
+                              {variant.stock_qty}
+                            </Text>
+                            <Text
+                              testID={`detail-cell-status-${colour}-${size}`}
+                              variant="labelSmall"
+                              style={{ color: tone.foreground }}
+                            >
+                              {status.label}
+                            </Text>
+                          </Pressable>
+                        </View>
                       );
                     })}
                   </View>
@@ -562,13 +536,14 @@ export function ProductDetailsScreen({ navigation, route }: Props) {
             </ScrollView>
           </View>
 
-          <Text style={styles.tapHint}>
+          <Text variant="bodySmall" style={layout.muted}>
             Tap any cell to inspect barcode, prices, and print a label.
           </Text>
 
-          <Pressable
+          <Button
             testID="view-stock-movements-button"
-            style={styles.movementsButton}
+            mode="contained-tonal"
+            icon="history"
             onPress={() =>
               navigation.navigate('StockMovements', {
                 productId: product.product.id,
@@ -576,538 +551,160 @@ export function ProductDetailsScreen({ navigation, route }: Props) {
               })
             }
           >
-            <Text style={styles.movementsButtonText}>
-              View Stock Movements
-            </Text>
-          </Pressable>
-        </View>
+            View Stock Movements
+          </Button>
+        </Section>
       </ScrollView>
 
       {/* Variant Cell Detail Modal */}
-      <Modal
+      <AppModal
         visible={Boolean(selectedVariant)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setSelectedVariant(null)}
-      >
-        <View style={styles.modalBackdrop} testID="variant-detail-modal">
-          {selectedVariant ? (
-            <View style={styles.modalCard}>
-              <ScrollView
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                contentContainerStyle={styles.modalScrollContent}
+        onClose={() => setSelectedVariant(null)}
+        title={
+          selectedVariant
+            ? `${selectedVariant.colour} / ${selectedVariant.size}`
+            : ''
+        }
+        testID="variant-detail-modal"
+        closeTestID="modal-close-button"
+        headerRight={
+          selectedVariant ? (
+            <Pill tone={selectedVariant.is_active ? 'success' : 'neutral'}>
+              {selectedVariant.is_active ? 'Active' : 'Inactive'}
+            </Pill>
+          ) : null
+        }
+        scrollable
+        footer={
+          selectedVariant ? (
+            <>
+              <Button
+                testID="modal-variant-movements-button"
+                mode="outlined"
+                icon="history"
+                onPress={() => {
+                  const variantId = selectedVariant.id;
+                  setSelectedVariant(null);
+                  navigation.navigate('StockMovements', {
+                    productId: product.product.id,
+                    productName: product.product.name,
+                    variantId,
+                  });
+                }}
               >
-                <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>
-                  {selectedVariant.colour} / {selectedVariant.size}
-                </Text>
-                <View
-                  style={[
-                    styles.statusPill,
-                    selectedVariant.is_active
-                      ? styles.statusPillActive
-                      : styles.statusPillInactive,
-                  ]}
-                >
-                  <Text
-                    style={
-                      selectedVariant.is_active
-                        ? styles.statusPillActiveText
-                        : styles.statusPillInactiveText
-                    }
-                  >
-                    {selectedVariant.is_active ? 'Active' : 'Inactive'}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.infoGrid}>
-                <View style={styles.infoRow}>
-                  <Text style={styles.infoLabel}>Barcode</Text>
-                  <Text style={styles.infoValue} testID="modal-variant-barcode">
-                    {selectedVariant.barcode}
-                  </Text>
-                </View>
-                <View style={styles.infoRow}>
-                  <Text style={styles.infoLabel}>Stock Qty</Text>
-                  <Text style={styles.infoValue} testID="modal-variant-stock">
-                    {selectedVariant.stock_qty} pcs
-                  </Text>
-                </View>
-                <View style={styles.infoRow}>
-                  <Text style={styles.infoLabel}>Selling Price</Text>
-                  <Text style={styles.infoValue} testID="modal-variant-selling">
-                    {formatCurrency(selectedVariant.selling_price)}
-                  </Text>
-                </View>
-                <View style={styles.infoRow}>
-                  <Text style={styles.infoLabel}>MRP</Text>
-                  <Text style={styles.infoValue} testID="modal-variant-mrp">
-                    {formatCurrency(selectedVariant.mrp)}
-                  </Text>
-                </View>
-              </View>
-
-              <VariantOtherBarcodesSection
-                variantId={selectedVariant.id}
-                accessToken={accessToken}
-              />
-
-              <View style={styles.modalActions}>
-                <Pressable
-                  testID="modal-close-button"
-                  style={styles.secondaryButton}
-                  onPress={() => setSelectedVariant(null)}
-                >
-                  <Text style={styles.secondaryButtonText}>Close</Text>
-                </Pressable>
-                <Pressable
-                  testID="modal-variant-movements-button"
-                  style={styles.secondaryButton}
-                  onPress={() => {
-                    const variantId = selectedVariant.id;
-                    setSelectedVariant(null);
-                    navigation.navigate('StockMovements', {
-                      productId: product.product.id,
-                      productName: product.product.name,
-                      variantId,
-                    });
-                  }}
-                >
-                  <Text style={styles.secondaryButtonText}>Stock History</Text>
-                </Pressable>
-                <Pressable
-                  testID="print-variant-label-button"
-                  disabled={isPrinting}
-                  style={styles.primaryButton}
-                  onPress={() => handlePrintVariantLabel(selectedVariant)}
-                >
-                  <Text style={styles.primaryButtonText}>
-                    {isPrinting ? 'Printing...' : 'Print label'}
-                  </Text>
-                </Pressable>
-              </View>
-              </ScrollView>
+                History
+              </Button>
+              <Button
+                testID="print-variant-label-button"
+                mode="contained"
+                icon="printer-outline"
+                loading={isPrinting}
+                disabled={isPrinting}
+                onPress={() => handlePrintVariantLabel(selectedVariant)}
+              >
+                {isPrinting ? 'Printing...' : 'Print label'}
+              </Button>
+            </>
+          ) : null
+        }
+      >
+        {selectedVariant ? (
+          <>
+            <View style={layout.stack}>
+              <InfoRow label="Barcode" valueTestID="modal-variant-barcode">
+                {selectedVariant.barcode}
+              </InfoRow>
+              <InfoRow label="Stock Qty" valueTestID="modal-variant-stock">
+                {selectedVariant.stock_qty} pcs
+              </InfoRow>
+              <InfoRow
+                label="Selling Price"
+                valueTestID="modal-variant-selling"
+              >
+                {formatPrice(selectedVariant.selling_price)}
+              </InfoRow>
+              <InfoRow label="MRP" valueTestID="modal-variant-mrp">
+                {formatPrice(selectedVariant.mrp)}
+              </InfoRow>
             </View>
-          ) : null}
-        </View>
-      </Modal>
+
+            <VariantOtherBarcodesSection
+              variantId={selectedVariant.id}
+              accessToken={accessToken}
+            />
+          </>
+        ) : null}
+      </AppModal>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#F1F5F9',
-  },
-  flex: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 16,
-    paddingBottom: 32,
-    gap: 16,
-  },
-  centeredContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-    backgroundColor: '#F1F5F9',
-    gap: 12,
-  },
-  errorTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  stateMessage: {
-    fontSize: 14,
-    color: '#475569',
-    textAlign: 'center',
-  },
-  rowActions: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    gap: 12,
-  },
   photoBox: {
-    height: 160,
-    borderRadius: 12,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
+    height: 220,
+    borderRadius: radius.md,
     overflow: 'hidden',
+    backgroundColor: colors.surfaceMuted,
+  },
+  photoImage: { width: '100%', height: '100%' },
+  photoPlaceholder: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  photoImage: {
-    width: '100%',
-    height: '100%',
-  },
-  mockPhotoContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
     padding: 16,
+    gap: 8,
   },
   swatchCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 2,
+    borderColor: colors.border,
   },
-  mockPhotoTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  mockPhotoUri: {
-    fontSize: 12,
-    color: '#64748B',
-  },
-  noPhotoText: {
-    fontSize: 13,
-    color: '#64748B',
-  },
-  colourPillsRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  colourPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    backgroundColor: '#F8FAFC',
-  },
-  colourPillSelected: {
-    backgroundColor: '#1D4ED8',
-    borderColor: '#1D4ED8',
-  },
-  colourPillText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#334155',
-  },
-  colourPillTextSelected: {
-    color: '#FFFFFF',
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  productName: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  productSub: {
-    fontSize: 13,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  editButton: {
-    backgroundColor: '#1D4ED8',
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-  },
-  editButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  headerActionGroup: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  deleteButton: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-  },
-  deleteButtonText: {
-    color: '#B91C1C',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  infoGrid: {
-    gap: 10,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 12,
-  },
-  infoLabel: {
-    fontSize: 13,
-    color: '#64748B',
-    fontWeight: '500',
-  },
-  infoValue: {
-    fontSize: 14,
-    color: '#0F172A',
-    fontWeight: '600',
-  },
-  stockHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  totalBadge: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  totalBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#1D4ED8',
-  },
-  legendRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  legendChip: {
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  legendText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#166534',
-  },
-  legendTextLow: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#92400E',
-  },
-  legendTextOut: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#B91C1C',
-  },
-  legendTextInactive: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#475569',
-  },
+  iconButton: { margin: 0 },
   gridFrame: {
     flexDirection: 'row',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 12,
+    borderColor: colors.border,
+    borderRadius: radius.md,
     overflow: 'hidden',
-    backgroundColor: '#FFFFFF',
   },
   fixedColumn: {
     width: COLOUR_COL_WIDTH,
     borderRightWidth: 1,
-    borderRightColor: '#CBD5E1',
-    backgroundColor: '#F8FAFC',
+    borderRightColor: colors.border,
+    backgroundColor: colors.surfaceMuted,
   },
   headerCell: {
     height: HEADER_HEIGHT,
     justifyContent: 'center',
     paddingHorizontal: 10,
-    backgroundColor: '#F1F5F9',
-    borderBottomWidth: 1,
-    borderBottomColor: '#CBD5E1',
+    backgroundColor: colors.surfaceMuted,
   },
-  fixedHeaderCell: {
-    alignItems: 'flex-start',
-  },
-  sizeHeaderCell: {
-    width: SIZE_COL_WIDTH,
-    alignItems: 'center',
-    borderRightWidth: 1,
-    borderRightColor: '#E2E8F0',
-  },
-  headerText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#1E293B',
-  },
+  sizeHeaderCell: { width: SIZE_COL_WIDTH, alignItems: 'center' },
   fixedRowCell: {
     height: ROW_HEIGHT,
-    paddingHorizontal: 10,
     justifyContent: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    paddingHorizontal: 10,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
-  colourLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  scrollRow: {
-    flexDirection: 'row',
-  },
+  scrollRow: { flexDirection: 'row' },
   stockCell: {
     width: SIZE_COL_WIDTH,
     height: ROW_HEIGHT,
+    padding: 5,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
-    borderRightWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: '#E2E8F0',
-    padding: 6,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
-  cellNormal: {
-    backgroundColor: '#F0FDF4',
-  },
-  cellLow: {
-    backgroundColor: '#FFFBEB',
-  },
-  cellOut: {
-    backgroundColor: '#FEF2F2',
-  },
-  cellInactive: {
-    backgroundColor: '#F1F5F9',
-  },
-  cellMissing: {
-    backgroundColor: '#FFFFFF',
-  },
-  missingDash: {
-    fontSize: 18,
-    color: '#94A3B8',
-    fontWeight: '600',
-  },
-  stockQtyText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  statusTag: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  tapHint: {
-    fontSize: 12,
-    color: '#64748B',
-  },
-  movementsButton: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingVertical: 11,
+  stockTile: {
+    width: '100%',
+    height: '100%',
+    borderRadius: radius.sm,
     alignItems: 'center',
-  },
-  movementsButtonText: {
-    color: '#1D4ED8',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  primaryButton: {
-    backgroundColor: '#1D4ED8',
-    borderRadius: 10,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
-    alignItems: 'center',
-  },
-  primaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  secondaryButton: {
-    backgroundColor: '#FFFFFF',
-    borderColor: '#CBD5E1',
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
-    alignItems: 'center',
-  },
-  secondaryButtonText: {
-    color: '#334155',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
     justifyContent: 'center',
-    padding: 20,
   },
-  modalCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 20,
-    maxHeight: '85%',
-  },
-  modalScrollContent: {
-    gap: 16,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  statusPill: {
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  statusPillActive: {
-    backgroundColor: '#DCFCE7',
-  },
-  statusPillInactive: {
-    backgroundColor: '#E2E8F0',
-  },
-  statusPillActiveText: {
-    color: '#166534',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  statusPillInactiveText: {
-    color: '#475569',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  modalActions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'flex-end',
-    gap: 8,
-  },
+  pressed: { opacity: 0.75 },
 });

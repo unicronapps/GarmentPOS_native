@@ -1,17 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert, StyleSheet, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { Button, Text } from 'react-native-paper';
+import { KeyboardScreen, Notice, Section, StateView } from '../components/ui';
 import { STATIC_STAFF_ID, STATIC_STORE_ID } from '../config/api';
 import { RootStackParamList } from '../navigation/types';
 import { useAuth } from '../context/AuthContext';
@@ -28,6 +19,9 @@ import { useProduct } from '../hooks/useProduct';
 import { useVariantGrid } from '../hooks/useVariantGrid';
 import { useCatalogOptions } from '../hooks/useCatalogOptions';
 import { updateProduct } from '../services/productService';
+import { colors } from '../theme';
+import { layout } from '../theme/layout';
+import { notifyError, notifySuccess } from '../utils/feedback';
 import { computeProductUpdateDiff } from '../utils/productDiff';
 import { validateProductFields } from '../utils/productValidation';
 import {
@@ -259,7 +253,7 @@ export function EditProductScreen({ navigation, route }: Props) {
     if (activeStockSum > 0) {
       Alert.alert(
         `Deactivate ${value}?`,
-        `${value} still has ${activeStockSum} unit(s) in stock. Removing it will set those variants inactive (is_active = false) while keeping their barcodes and stock history.`,
+        `${value} still has ${activeStockSum} unit(s) in stock. Removing it will make those variants inactive while keeping their barcodes and stock history.`,
         [
           { text: 'Cancel', style: 'cancel' },
           {
@@ -315,6 +309,7 @@ export function EditProductScreen({ navigation, route }: Props) {
     });
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
+      notifyError('Check product details', Object.values(validationErrors)[0]);
       return;
     }
 
@@ -328,16 +323,17 @@ export function EditProductScreen({ navigation, route }: Props) {
         apiPayload: diffResult.apiPayload,
       });
       allowLeaveRef.current = true;
+      notifySuccess('Changes saved', name.trim());
       if (navigation.canGoBack()) {
         navigation.goBack();
       }
     } catch (err) {
-      setErrors({
-        submit:
-          err instanceof Error
-            ? err.message
-            : 'Unable to save product changes. Please retry.',
-      });
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Unable to save product changes. Please retry.';
+      setErrors({ submit: message });
+      notifyError('Changes not saved', message);
     } finally {
       savingLockRef.current = false;
       setIsSaving(false);
@@ -346,37 +342,36 @@ export function EditProductScreen({ navigation, route }: Props) {
 
   if (loading && !product) {
     return (
-      <SafeAreaView style={styles.centeredContainer} testID="edit-loading">
-        <ActivityIndicator size="large" color="#1D4ED8" />
-        <Text style={styles.stateMessage}>Loading product for editing...</Text>
-      </SafeAreaView>
+      <StateView
+        loading
+        testID="edit-loading"
+        message="Loading product for editing..."
+      />
     );
   }
 
   if (error && !product) {
     return (
-      <SafeAreaView style={styles.centeredContainer} testID="edit-error">
-        <Text style={styles.errorTitle}>Unable to Load Product</Text>
-        <Text style={styles.stateMessage}>{error}</Text>
-        <Pressable
-          testID="edit-retry-button"
-          style={styles.primarySaveButton}
-          onPress={refetch}
-        >
-          <Text style={styles.primarySaveText}>Retry</Text>
-        </Pressable>
-      </SafeAreaView>
+      <StateView
+        testID="edit-error"
+        tone="danger"
+        icon="cloud-alert-outline"
+        title="Unable to Load Product"
+        message={error}
+        actionTestID="edit-retry-button"
+        onRetry={refetch}
+      />
     );
   }
 
   if (notFound || !product) {
     return (
-      <SafeAreaView style={styles.centeredContainer} testID="edit-not-found">
-        <Text style={styles.errorTitle}>Product Not Found</Text>
-        <Text style={styles.stateMessage}>
-          We could not find product &quot;{productId}&quot;.
-        </Text>
-      </SafeAreaView>
+      <StateView
+        testID="edit-not-found"
+        icon="magnify-close"
+        title="Product Not Found"
+        message={`We could not find product "${productId}".`}
+      />
     );
   }
 
@@ -387,364 +382,233 @@ export function EditProductScreen({ navigation, route }: Props) {
   const isSaveDisabled = isSaving || !hasUnsavedChanges;
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['bottom']}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 88 : 80}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets
+    <KeyboardScreen
+      footer={
+        <Button
+          testID="edit-save-button"
+          mode="contained"
+          icon="content-save-outline"
+          style={layout.flex}
+          contentStyle={styles.saveContent}
+          loading={isSaving}
+          disabled={isSaveDisabled}
+          onPress={handleSave}
         >
-          {errors.submit ? (
-            <View style={styles.submitErrorBox} testID="edit-submit-error">
-              <Text style={styles.errorText}>{errors.submit}</Text>
-            </View>
-          ) : null}
-
-          <ProductFormFields
-            name={name}
-            category={category}
-            brand={brand}
-            categoryId={categoryId}
-            brandId={brandId}
-            categories={categories}
-            brands={brands}
-            catalogLoading={catalogLoading}
-            catalogError={catalogError}
-            hsnCode={hsnCode}
-            gstRate={gstRate}
-            mrp={mrp}
-            sellingPrice={sellingPrice}
-            lowStockLevel={lowStockLevel}
-            showLowStockLevel
-            errors={errors}
-            disabled={isSaving}
-            onChangeName={text => {
-              setName(text);
-              if (errors.name) {
-                setErrors(prev => ({ ...prev, name: undefined }));
+          {hasUnsavedChanges ? 'Save Changes' : 'No Changes to Save'}
+        </Button>
+      }
+      modals={
+        <>
+          <VariantCellModal
+            visible={Boolean(activeCellTarget)}
+            colour={activeCellTarget?.colour ?? ''}
+            size={activeCellTarget?.size ?? ''}
+            variantId={activeCell?.variantId}
+            accessToken={accessToken}
+            isExisting={activeCell?.isExisting ?? false}
+            existingStockQty={activeCell?.existingStockQty ?? 0}
+            disabled={activeCell?.disabled ?? false}
+            mrpOverride={activeCell?.mrpOverride ?? ''}
+            sellingPriceOverride={activeCell?.sellingPriceOverride ?? ''}
+            defaultMrp={mrp}
+            defaultSellingPrice={sellingPrice}
+            onClose={() => setActiveCellTarget(null)}
+            onSave={updates => {
+              if (!activeCellTarget) {
+                return;
               }
-            }}
-            onSelectCategory={item => {
-              setCategory(item?.name ?? '');
-              setCategoryId(item?.id ?? null);
-            }}
-            onSelectBrand={item => {
-              setBrand(item?.name ?? '');
-              setBrandId(item?.id ?? null);
-            }}
-            onRetryCatalog={reloadCatalog}
-            onChangeHsnCode={setHsnCode}
-            onChangeGstRate={text => {
-              setGstRate(text);
-              if (errors.gstRate) {
-                setErrors(prev => ({ ...prev, gstRate: undefined }));
-              }
-            }}
-            onChangeMrp={text => {
-              setMrp(text);
-              if (errors.mrp) {
-                setErrors(prev => ({ ...prev, mrp: undefined }));
-              }
-            }}
-            onChangeSellingPrice={text => {
-              setSellingPrice(text);
-              if (errors.sellingPrice) {
-                setErrors(prev => ({ ...prev, sellingPrice: undefined }));
-              }
-            }}
-            onChangeLowStockLevel={text => {
-              setLowStockLevel(sanitizeIntegerInput(text));
-              if (errors.lowStockLevel) {
-                setErrors(prev => ({ ...prev, lowStockLevel: undefined }));
-              }
+              updateCellMore(
+                activeCellTarget.colour,
+                activeCellTarget.size,
+                updates,
+              );
+              setActiveCellTarget(null);
             }}
           />
 
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Sizes & Colours</Text>
-
-            <ChipSelector
-              label="Sizes"
-              options={sizeOptions}
-              selected={selectedSizes}
-              placeholder="Add custom size (e.g. 3XL)"
-              testIDPrefix="sizes"
-              disabled={isSaving}
-              onToggle={val => handleToggleDimension('size', val)}
-              onAddCustom={addCustomSize}
-            />
-
-            <ChipSelector
-              label="Colours"
-              options={colourOptions}
-              selected={selectedColours}
-              placeholder="Add custom colour (e.g. Maroon)"
-              testIDPrefix="colours"
-              disabled={isSaving}
-              onToggle={val => handleToggleDimension('colour', val)}
-              onAddCustom={addCustomColour}
-            />
-
-            <ColourPhotoList
-              colours={effectiveColours}
-              photosByColour={photosByColour}
-              disabled={isSaving}
-              onPickPhoto={pickPhoto}
-              onRemovePhoto={removePhoto}
-            />
-          </View>
-
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Variants & Stock</Text>
-            <Text style={styles.helperNote}>
-              Existing stock is read-only. Add new sizes or colours to record
-              opening purchase stock, or tap More to adjust price / status.
-            </Text>
-            {errors.variants ? (
-              <Text testID="error-variants" style={styles.errorText}>
-                {errors.variants}
-              </Text>
-            ) : null}
-
-            <VariantGrid
-              colours={effectiveColours}
-              sizes={effectiveSizes}
-              cells={cells}
-              totalVariants={totalVariants}
-              totalPieces={totalPieces}
-              editMode
-              disabled={isSaving}
-              onChangeQuantity={changeQuantity}
-              onFillAll={fillAll}
-              onOpenRowFill={colour => setRowFillColour(colour)}
-              onOpenCellMore={(colour, size) =>
-                setActiveCellTarget({ colour, size })
+          <RowFillModal
+            visible={Boolean(rowFillColour)}
+            colour={rowFillColour ?? ''}
+            onClose={() => setRowFillColour(null)}
+            onApply={qtyText => {
+              if (rowFillColour) {
+                applyRowFill(rowFillColour, qtyText);
               }
-            />
+              setRowFillColour(null);
+            }}
+          />
+        </>
+      }
+    >
+      {errors.submit ? (
+        <Notice tone="danger" testID="edit-submit-error">
+          {errors.submit}
+        </Notice>
+      ) : null}
 
-            {deactivatedExistingVariants.length > 0 ? (
-              <View
-                style={styles.deactivatedBox}
-                testID="deactivated-variants-section"
-              >
-                <Text style={styles.deactivatedTitle}>
-                  Deactivated Variants (is_active = false)
-                </Text>
-                {deactivatedExistingVariants.map(variant => (
-                  <View key={variant.id} style={styles.deactivatedRow}>
-                    <View style={styles.flex}>
-                      <Text style={styles.deactivatedLabel}>
-                        {variant.colour} / {variant.size} • {variant.stock_qty}{' '}
-                        pcs
-                      </Text>
-                      <Text style={styles.deactivatedBarcode}>
-                        Barcode: {variant.barcode}
-                      </Text>
-                    </View>
-                    <Pressable
-                      testID={`reactivate-${variant.colour}-${variant.size}`}
-                      style={styles.reactivateButton}
-                      onPress={() =>
-                        handleReactivateVariant(variant.colour, variant.size)
-                      }
-                    >
-                      <Text style={styles.reactivateText}>Reactivate</Text>
-                    </Pressable>
-                  </View>
-                ))}
-              </View>
-            ) : null}
-          </View>
+      <ProductFormFields
+        name={name}
+        category={category}
+        brand={brand}
+        categoryId={categoryId}
+        brandId={brandId}
+        categories={categories}
+        brands={brands}
+        catalogLoading={catalogLoading}
+        catalogError={catalogError}
+        hsnCode={hsnCode}
+        gstRate={gstRate}
+        mrp={mrp}
+        sellingPrice={sellingPrice}
+        lowStockLevel={lowStockLevel}
+        showLowStockLevel
+        errors={errors}
+        disabled={isSaving}
+        onChangeName={text => {
+          setName(text);
+          if (errors.name) {
+            setErrors(prev => ({ ...prev, name: undefined }));
+          }
+        }}
+        onSelectCategory={item => {
+          setCategory(item?.name ?? '');
+          setCategoryId(item?.id ?? null);
+        }}
+        onSelectBrand={item => {
+          setBrand(item?.name ?? '');
+          setBrandId(item?.id ?? null);
+        }}
+        onRetryCatalog={reloadCatalog}
+        onChangeHsnCode={setHsnCode}
+        onChangeGstRate={text => {
+          setGstRate(text);
+          if (errors.gstRate) {
+            setErrors(prev => ({ ...prev, gstRate: undefined }));
+          }
+        }}
+        onChangeMrp={text => {
+          setMrp(text);
+          if (errors.mrp) {
+            setErrors(prev => ({ ...prev, mrp: undefined }));
+          }
+        }}
+        onChangeSellingPrice={text => {
+          setSellingPrice(text);
+          if (errors.sellingPrice) {
+            setErrors(prev => ({ ...prev, sellingPrice: undefined }));
+          }
+        }}
+        onChangeLowStockLevel={text => {
+          setLowStockLevel(sanitizeIntegerInput(text));
+          if (errors.lowStockLevel) {
+            setErrors(prev => ({ ...prev, lowStockLevel: undefined }));
+          }
+        }}
+      />
 
-          <Pressable
-            testID="edit-save-button"
-            disabled={isSaveDisabled}
-            onPress={handleSave}
-            style={({ pressed }) => [
-              styles.primarySaveButton,
-              pressed && styles.pressed,
-              isSaveDisabled && styles.disabled,
-            ]}
+      <Section title="Sizes & Colours" icon="palette-outline">
+        <ChipSelector
+          label="Sizes"
+          options={sizeOptions}
+          selected={selectedSizes}
+          placeholder="Add custom size (e.g. 3XL)"
+          testIDPrefix="sizes"
+          disabled={isSaving}
+          onToggle={val => handleToggleDimension('size', val)}
+          onAddCustom={addCustomSize}
+        />
+
+        <ChipSelector
+          label="Colours"
+          options={colourOptions}
+          selected={selectedColours}
+          placeholder="Add custom colour (e.g. Maroon)"
+          testIDPrefix="colours"
+          disabled={isSaving}
+          onToggle={val => handleToggleDimension('colour', val)}
+          onAddCustom={addCustomColour}
+        />
+
+        <ColourPhotoList
+          colours={effectiveColours}
+          photosByColour={photosByColour}
+          disabled={isSaving}
+          onPickPhoto={pickPhoto}
+          onRemovePhoto={removePhoto}
+        />
+      </Section>
+
+      <Section title="Variants & Stock" icon="grid">
+        <Notice tone="primary">
+          Existing stock is read-only. Add new sizes or colours to record
+          opening purchase stock, or tap More to adjust price / status.
+        </Notice>
+        {errors.variants ? (
+          <Notice tone="danger" textTestID="error-variants">
+            {errors.variants}
+          </Notice>
+        ) : null}
+
+        <VariantGrid
+          colours={effectiveColours}
+          sizes={effectiveSizes}
+          cells={cells}
+          totalVariants={totalVariants}
+          totalPieces={totalPieces}
+          editMode
+          disabled={isSaving}
+          onChangeQuantity={changeQuantity}
+          onFillAll={fillAll}
+          onOpenRowFill={colour => setRowFillColour(colour)}
+          onOpenCellMore={(colour, size) =>
+            setActiveCellTarget({ colour, size })
+          }
+        />
+
+        {deactivatedExistingVariants.length > 0 ? (
+          <View
+            style={styles.deactivatedBox}
+            testID="deactivated-variants-section"
           >
-            {isSaving ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text style={styles.primarySaveText}>
-                {hasUnsavedChanges ? 'Save Changes' : 'No Changes to Save'}
-              </Text>
-            )}
-          </Pressable>
-        </ScrollView>
-      </KeyboardAvoidingView>
-
-      <VariantCellModal
-        visible={Boolean(activeCellTarget)}
-        colour={activeCellTarget?.colour ?? ''}
-        size={activeCellTarget?.size ?? ''}
-        variantId={activeCell?.variantId}
-        accessToken={accessToken}
-        isExisting={activeCell?.isExisting ?? false}
-        existingStockQty={activeCell?.existingStockQty ?? 0}
-        disabled={activeCell?.disabled ?? false}
-        mrpOverride={activeCell?.mrpOverride ?? ''}
-        sellingPriceOverride={activeCell?.sellingPriceOverride ?? ''}
-        defaultMrp={mrp}
-        defaultSellingPrice={sellingPrice}
-        onClose={() => setActiveCellTarget(null)}
-        onSave={updates => {
-          if (!activeCellTarget) {
-            return;
-          }
-          updateCellMore(
-            activeCellTarget.colour,
-            activeCellTarget.size,
-            updates,
-          );
-          setActiveCellTarget(null);
-        }}
-      />
-
-      <RowFillModal
-        visible={Boolean(rowFillColour)}
-        colour={rowFillColour ?? ''}
-        onClose={() => setRowFillColour(null)}
-        onApply={qtyText => {
-          if (rowFillColour) {
-            applyRowFill(rowFillColour, qtyText);
-          }
-          setRowFillColour(null);
-        }}
-      />
-    </SafeAreaView>
+            <Text variant="titleSmall" style={styles.deactivatedTitle}>
+              Deactivated Variants
+            </Text>
+            {deactivatedExistingVariants.map(variant => (
+              <View key={variant.id} style={layout.row}>
+                <View style={layout.flex}>
+                  <Text variant="bodyMedium" style={layout.bold}>
+                    {variant.colour} / {variant.size} • {variant.stock_qty} pcs
+                  </Text>
+                  <Text variant="bodySmall" style={layout.secondary}>
+                    Barcode: {variant.barcode}
+                  </Text>
+                </View>
+                <Button
+                  testID={`reactivate-${variant.colour}-${variant.size}`}
+                  mode="contained-tonal"
+                  compact
+                  onPress={() =>
+                    handleReactivateVariant(variant.colour, variant.size)
+                  }
+                >
+                  Reactivate
+                </Button>
+              </View>
+            ))}
+          </View>
+        ) : null}
+      </Section>
+    </KeyboardScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#F1F5F9',
-  },
-  flex: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 16,
-    paddingBottom: 36,
-    gap: 16,
-  },
-  centeredContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-    backgroundColor: '#F1F5F9',
-    gap: 12,
-  },
-  errorTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  stateMessage: {
-    fontSize: 14,
-    color: '#475569',
-    textAlign: 'center',
-  },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    gap: 14,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  helperNote: {
-    fontSize: 12,
-    color: '#64748B',
-    lineHeight: 17,
-  },
-  errorText: {
-    color: '#B91C1C',
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  submitErrorBox: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 12,
-  },
+  saveContent: { height: 46 },
   deactivatedBox: {
-    backgroundColor: '#F8FAFC',
-    borderColor: '#CBD5E1',
-    borderWidth: 1,
-    borderRadius: 10,
+    gap: 10,
     padding: 12,
-    gap: 10,
-  },
-  deactivatedTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#334155',
-  },
-  deactivatedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    paddingTop: 6,
-    borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
-  },
-  deactivatedLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#0F172A',
-  },
-  deactivatedBarcode: {
-    fontSize: 11,
-    color: '#64748B',
-  },
-  reactivateButton: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  reactivateText: {
-    color: '#1D4ED8',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  primarySaveButton: {
-    backgroundColor: '#1D4ED8',
     borderRadius: 12,
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: colors.dangerContainer,
   },
-  primarySaveText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  pressed: {
-    opacity: 0.85,
-  },
-  disabled: {
-    opacity: 0.5,
-  },
+  deactivatedTitle: { fontWeight: '700', color: colors.onDangerContainer },
 });

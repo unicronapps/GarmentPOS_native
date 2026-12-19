@@ -23,6 +23,17 @@ jest.mock('react-native-camera-kit', () => {
   };
 });
 
+// The real package loads a .ttf font, which Jest cannot parse
+jest.mock('@react-native-vector-icons/material-design-icons', () => {
+  const React = require('react');
+  const { Text } = require('react-native');
+  return {
+    __esModule: true,
+    default: ({ name }) =>
+      React.createElement(Text, { accessibilityLabel: name }),
+  };
+});
+
 jest.mock('react-native-toast-message', () => {
   const React = require('react');
   const { View } = require('react-native');

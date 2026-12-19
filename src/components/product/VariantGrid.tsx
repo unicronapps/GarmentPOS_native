@@ -1,17 +1,15 @@
 import React, { useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Button, Text } from 'react-native-paper';
+import { colors, radius } from '../../theme';
+import { layout } from '../../theme/layout';
 import { VariantCellState } from '../../types/product';
+import { haptics } from '../../utils/feedback';
 import {
   getVariantCellKey,
   sanitizeIntegerInput,
 } from '../../utils/variantGrid';
+import { FormField, StatTile } from '../ui';
 
 interface VariantGridProps {
   colours: string[];
@@ -30,7 +28,7 @@ interface VariantGridProps {
 const COLOUR_COL_WIDTH = 118;
 const SIZE_COL_WIDTH = 108;
 const HEADER_HEIGHT = 44;
-const ROW_HEIGHT = 82;
+const ROW_HEIGHT = 92;
 
 export function VariantGrid({
   colours,
@@ -52,79 +50,72 @@ export function VariantGrid({
     if (!cleaned) {
       return;
     }
+    haptics.success();
     onFillAll(cleaned);
   };
 
   return (
     <View style={styles.container}>
-      <View style={styles.summaryRow}>
-        <View style={styles.statBadge}>
-          <Text style={styles.statLabel}>Variants</Text>
-          <Text style={styles.statValue} testID="total-variants-count">
-            {totalVariants}
-          </Text>
-        </View>
-        <View style={styles.statBadge}>
-          <Text style={styles.statLabel}>Total Pieces</Text>
-          <Text style={styles.statValue} testID="total-pieces-count">
-            {totalPieces}
-          </Text>
-        </View>
+      <View style={layout.row}>
+        <StatTile label="Variants" valueTestID="total-variants-count">
+          {totalVariants}
+        </StatTile>
+        <StatTile
+          label="Total Pieces"
+          tone="success"
+          valueTestID="total-pieces-count"
+        >
+          {totalPieces}
+        </StatTile>
       </View>
 
-      <View style={styles.fillAllRow}>
-        <Text style={styles.fillAllLabel}>
-          {editMode ? 'Fill new' : 'Fill all'}
-        </Text>
-        <TextInput
+      <View style={layout.rowTop}>
+        <FormField
           testID="fill-all-input"
-          style={styles.fillAllInput}
+          label={editMode ? 'Qty for new variants' : 'Qty for all variants'}
+          style={layout.flex}
           value={fillAllText}
           onChangeText={text => setFillAllText(sanitizeIntegerInput(text))}
-          placeholder="Qty"
-          placeholderTextColor="#94A3B8"
           keyboardType="number-pad"
           editable={!disabled}
         />
-        <Pressable
+        <Button
           testID="fill-all-button"
+          mode="contained-tonal"
+          style={styles.fillAllButton}
           disabled={disabled || !fillAllText}
           onPress={handleApplyFillAll}
-          style={({ pressed }) => [
-            styles.fillAllButton,
-            pressed && styles.pressed,
-            (disabled || !fillAllText) && styles.disabled,
-          ]}
         >
-          <Text style={styles.fillAllButtonText}>Apply</Text>
-        </Pressable>
+          {editMode ? 'Fill new' : 'Fill all'}
+        </Button>
       </View>
 
       <View style={styles.gridFrame}>
         {/* Fixed Colour Column */}
         <View style={styles.fixedColumn}>
-          <View style={[styles.headerCell, styles.fixedHeaderCell]}>
-            <Text style={styles.headerText}>Colour</Text>
+          <View style={styles.headerCell}>
+            <Text variant="labelLarge">Colour</Text>
           </View>
           {colours.map(colour => (
-            <View
-              key={colour.trim().toLowerCase()}
-              style={styles.fixedRowCell}
-            >
-              <Text style={styles.colourLabel} numberOfLines={1}>
+            <View key={colour.trim().toLowerCase()} style={styles.fixedRowCell}>
+              <Text
+                variant="titleSmall"
+                style={styles.colourLabel}
+                numberOfLines={1}
+              >
                 {colour}
               </Text>
-              <Pressable
+              <Button
                 testID={`fill-row-${colour}`}
+                compact
+                icon="table-row"
                 disabled={disabled}
+                style={styles.fillRowButton}
+                labelStyle={styles.smallLabel}
                 onPress={() => onOpenRowFill(colour)}
-                style={({ pressed }) => [
-                  styles.fillRowButton,
-                  pressed && styles.pressed,
-                ]}
               >
-                <Text style={styles.fillRowButtonText}>Fill row</Text>
-              </Pressable>
+                Fill row
+              </Button>
             </View>
           ))}
         </View>
@@ -136,13 +127,13 @@ export function VariantGrid({
           keyboardShouldPersistTaps="handled"
         >
           <View>
-            <View style={styles.scrollHeaderRow}>
+            <View style={styles.scrollRow}>
               {sizes.map(size => (
                 <View
                   key={size.trim().toLowerCase()}
                   style={[styles.headerCell, styles.sizeHeaderCell]}
                 >
-                  <Text style={styles.headerText} numberOfLines={1}>
+                  <Text variant="labelLarge" numberOfLines={1}>
                     {size}
                   </Text>
                 </View>
@@ -150,10 +141,7 @@ export function VariantGrid({
             </View>
 
             {colours.map(colour => (
-              <View
-                key={colour.trim().toLowerCase()}
-                style={styles.scrollDataRow}
-              >
+              <View key={colour.trim().toLowerCase()} style={styles.scrollRow}>
                 {sizes.map(size => {
                   const key = getVariantCellKey(colour, size);
                   const cell = cells[key];
@@ -174,18 +162,18 @@ export function VariantGrid({
                       {isExistingCell ? (
                         <View
                           testID={`readonly-stock-${colour}-${size}`}
-                          style={[
-                            styles.readonlyStockBox,
-                            isCellDisabled && styles.qtyInputDisabled,
-                          ]}
+                          style={styles.readonlyStock}
                         >
-                          <Text style={styles.readonlyStockText}>
+                          <Text variant="labelLarge" style={layout.secondary}>
                             {cell?.existingStockQty ?? 0} stock
                           </Text>
                         </View>
                       ) : (
+                        // Plain input: Paper's outlined field is too tall and
+                        // too heavy to repeat for every cell of a large matrix
                         <TextInput
                           testID={`qty-${colour}-${size}`}
+                          accessibilityLabel={`Quantity for ${colour} ${size}`}
                           style={[
                             styles.qtyInput,
                             isCellDisabled && styles.qtyInputDisabled,
@@ -201,39 +189,32 @@ export function VariantGrid({
                             )
                           }
                           placeholder={isCellDisabled ? 'Off' : '0'}
-                          placeholderTextColor="#94A3B8"
+                          placeholderTextColor={colors.textMuted}
                           keyboardType="number-pad"
+                          selectTextOnFocus
                           editable={!disabled && !isCellDisabled}
                         />
                       )}
-                      <View style={styles.cellFooter}>
-                        <Pressable
-                          testID={`more-${colour}-${size}`}
-                          disabled={disabled}
-                          onPress={() => onOpenCellMore(colour, size)}
-                          style={({ pressed }) => [
-                            styles.moreButton,
-                            hasOverride && styles.moreButtonOverridden,
-                            isCellDisabled && styles.moreButtonDisabled,
-                            pressed && styles.pressed,
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.moreButtonText,
-                              isCellDisabled && styles.moreButtonTextDisabled,
-                            ]}
-                          >
-                            {isCellDisabled
-                              ? isExistingCell
-                                ? 'Inactive'
-                                : 'Disabled'
-                              : hasOverride
-                                ? '₹ More'
-                                : 'More'}
-                          </Text>
-                        </Pressable>
-                      </View>
+                      <Button
+                        testID={`more-${colour}-${size}`}
+                        compact
+                        mode={hasOverride ? 'contained-tonal' : 'text'}
+                        textColor={isCellDisabled ? colors.danger : undefined}
+                        disabled={disabled}
+                        labelStyle={styles.smallLabel}
+                        onPress={() => {
+                          haptics.tap();
+                          onOpenCellMore(colour, size);
+                        }}
+                      >
+                        {isCellDisabled
+                          ? isExistingCell
+                            ? 'Inactive'
+                            : 'Disabled'
+                          : hasOverride
+                            ? '₹ More'
+                            : 'More'}
+                      </Button>
                     </View>
                   );
                 })}
@@ -247,208 +228,74 @@ export function VariantGrid({
 }
 
 const styles = StyleSheet.create({
-  container: {
-    gap: 12,
-  },
-  summaryRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  statBadge: {
-    flex: 1,
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  statLabel: {
-    fontSize: 13,
-    color: '#1E40AF',
-    fontWeight: '600',
-  },
-  statValue: {
-    fontSize: 16,
-    color: '#0F172A',
-    fontWeight: '700',
-  },
-  fillAllRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  fillAllLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#334155',
-  },
-  fillAllInput: {
-    width: 84,
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    fontSize: 14,
-    color: '#0F172A',
-    backgroundColor: '#F8FAFC',
-    textAlign: 'center',
-  },
-  fillAllButton: {
-    backgroundColor: '#1D4ED8',
-    borderRadius: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  fillAllButtonText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '600',
-  },
+  container: { gap: 12 },
+  fillAllButton: { marginTop: 8 },
   gridFrame: {
     flexDirection: 'row',
     borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 12,
+    borderColor: colors.border,
+    borderRadius: radius.md,
     overflow: 'hidden',
-    backgroundColor: '#FFFFFF',
   },
   fixedColumn: {
     width: COLOUR_COL_WIDTH,
     borderRightWidth: 1,
-    borderRightColor: '#CBD5E1',
-    backgroundColor: '#F8FAFC',
+    borderRightColor: colors.border,
+    backgroundColor: colors.surfaceMuted,
   },
   headerCell: {
     height: HEADER_HEIGHT,
     justifyContent: 'center',
-    paddingHorizontal: 10,
-    backgroundColor: '#F1F5F9',
-    borderBottomWidth: 1,
-    borderBottomColor: '#CBD5E1',
+    paddingHorizontal: 12,
+    backgroundColor: colors.surfaceMuted,
   },
-  fixedHeaderCell: {
-    alignItems: 'flex-start',
-  },
-  sizeHeaderCell: {
-    width: SIZE_COL_WIDTH,
-    alignItems: 'center',
-    borderRightWidth: 1,
-    borderRightColor: '#E2E8F0',
-  },
-  headerText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#1E293B',
-  },
+  sizeHeaderCell: { width: SIZE_COL_WIDTH, alignItems: 'center' },
   fixedRowCell: {
     height: ROW_HEIGHT,
-    paddingHorizontal: 10,
     justifyContent: 'center',
-    gap: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    alignItems: 'flex-start',
+    gap: 4,
+    paddingHorizontal: 4,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
-  colourLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  fillRowButton: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
-    borderWidth: 1,
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  fillRowButtonText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#1D4ED8',
-  },
-  scrollHeaderRow: {
-    flexDirection: 'row',
-  },
-  scrollDataRow: {
-    flexDirection: 'row',
-  },
+  colourLabel: { fontWeight: '700', paddingHorizontal: 8 },
+  fillRowButton: { alignSelf: 'flex-start' },
+  smallLabel: { fontSize: 12, marginVertical: 6 },
+  scrollRow: { flexDirection: 'row' },
   dataCell: {
     width: SIZE_COL_WIDTH,
     height: ROW_HEIGHT,
     padding: 8,
     justifyContent: 'space-between',
+    borderTopWidth: 1,
     borderRightWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: '#E2E8F0',
-    backgroundColor: '#FFFFFF',
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
-  dataCellDisabled: {
-    backgroundColor: '#F1F5F9',
-  },
+  dataCellDisabled: { backgroundColor: colors.surfaceMuted },
   qtyInput: {
+    height: 40,
     borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 8,
+    borderColor: '#A9B4C4',
+    borderRadius: radius.sm,
     paddingHorizontal: 8,
-    paddingVertical: 5,
-    fontSize: 14,
+    paddingVertical: 0,
+    fontSize: 16,
     fontWeight: '600',
-    color: '#0F172A',
-    backgroundColor: '#F8FAFC',
     textAlign: 'center',
+    color: colors.text,
+    backgroundColor: colors.surface,
   },
   qtyInputDisabled: {
-    backgroundColor: '#E2E8F0',
-    color: '#64748B',
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceMuted,
   },
-  readonlyStockBox: {
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 8,
-    paddingHorizontal: 6,
-    paddingVertical: 6,
-    backgroundColor: '#F1F5F9',
+  readonlyStock: {
+    height: 40,
+    borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  readonlyStockText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#334155',
-  },
-  cellFooter: {
-    alignItems: 'center',
-  },
-  moreButton: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    backgroundColor: '#F1F5F9',
-  },
-  moreButtonOverridden: {
-    backgroundColor: '#DBEAFE',
-  },
-  moreButtonDisabled: {
-    backgroundColor: '#FEE2E2',
-  },
-  moreButtonText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#334155',
-  },
-  moreButtonTextDisabled: {
-    color: '#B91C1C',
-  },
-  pressed: {
-    opacity: 0.75,
-  },
-  disabled: {
-    opacity: 0.5,
+    backgroundColor: colors.surfaceMuted,
   },
 });

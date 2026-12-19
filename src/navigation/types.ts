@@ -10,14 +10,15 @@ import { ApiVariantByBarcodeResponse } from '../types/product';
 export type MainTabParamList = {
   Home: undefined;
   Bills: { customerId?: string; customerName?: string } | undefined;
+  NewBill: undefined;
   Returns: undefined;
   Customers: undefined;
-  Settings: undefined;
 };
 
 export type RootStackParamList = {
   Auth: undefined;
   MainTabs: NavigatorScreenParams<MainTabParamList>;
+  Settings: undefined;
   Details: undefined;
   AddProduct: undefined;
   ProductDetails: { productId: string };

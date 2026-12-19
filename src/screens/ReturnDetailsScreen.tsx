@@ -1,43 +1,21 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { Button, Divider, Text } from 'react-native-paper';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { InfoRow, Pill, Section, StateView } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { RootStackParamList } from '../navigation/types';
 import { fetchReturnById } from '../services/returnsService';
+import { layout } from '../theme/layout';
 import { ReturnRecord } from '../types/billing';
+import { formatDate, formatMoney } from '../utils/format';
 import {
   resolveReturnAmount,
   resolveReturnMethod,
 } from '../utils/returnDisplay';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ReturnDetails'>;
-
-function formatMoney(value: number | string | null | undefined): string {
-  const num = Number(value ?? 0);
-  if (!Number.isFinite(num)) {
-    return '₹0';
-  }
-  return `₹${num.toFixed(num % 1 === 0 ? 0 : 2)}`;
-}
-
-function formatDate(iso: string): string {
-  if (!iso) {
-    return '—';
-  }
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return iso;
-  }
-  return date.toLocaleString();
-}
 
 export function ReturnDetailsScreen({ navigation, route }: Props) {
   const { returnId, initialReturn, billNo } = route.params;
@@ -102,301 +80,130 @@ export function ReturnDetailsScreen({ navigation, route }: Props) {
 
   if (loading && !ret) {
     return (
-      <SafeAreaView style={styles.centeredBox} testID="return-details-loading">
-        <ActivityIndicator size="large" color="#1D4ED8" />
-        <Text style={styles.mutedText}>Loading return details...</Text>
-      </SafeAreaView>
+      <StateView
+        loading
+        testID="return-details-loading"
+        message="Loading return details..."
+      />
     );
   }
 
   if (error && !ret) {
     return (
-      <SafeAreaView style={styles.centeredBox} testID="return-details-error">
-        <Text style={styles.errorText}>{error}</Text>
-        <Pressable
-          testID="return-details-retry"
-          style={styles.primaryButton}
-          onPress={loadReturnDetails}
-        >
-          <Text style={styles.primaryButtonText}>Retry</Text>
-        </Pressable>
-      </SafeAreaView>
+      <StateView
+        testID="return-details-error"
+        tone="danger"
+        icon="cloud-alert-outline"
+        message={error}
+        actionTestID="return-details-retry"
+        onRetry={loadReturnDetails}
+      />
     );
   }
 
   if (notFound || !ret) {
     return (
-      <SafeAreaView style={styles.centeredBox} testID="return-details-not-found">
-        <Text style={styles.errorText}>Return record not found.</Text>
-      </SafeAreaView>
+      <StateView
+        testID="return-details-not-found"
+        icon="receipt-text-remove-outline"
+        message="Return record not found."
+      />
     );
   }
 
-  const method = resolveReturnMethod(ret);
+  const isPoints = resolveReturnMethod(ret) === 'points';
   const totalAmount = resolveReturnAmount(ret);
   const paymentsList = ret.payments ?? (ret.payment ? [ret.payment] : []);
+  const items = ret.items ?? [];
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['bottom']}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        <View style={styles.card}>
-          <View style={styles.headerRow}>
-            <View style={styles.flex}>
-              <Text style={styles.title} testID="return-detail-title">
+    <SafeAreaView style={layout.screen} edges={['bottom']}>
+      <ScrollView contentContainerStyle={layout.scrollContent}>
+        <Section>
+          <View style={layout.rowBetween}>
+            <View style={layout.flex}>
+              <Text
+                variant="titleLarge"
+                style={layout.bold}
+                testID="return-detail-title"
+              >
                 {billNo ? `Return for Bill #${billNo}` : 'Return Receipt'}
               </Text>
-              <Text style={styles.metaText}>{formatDate(ret.created_at)}</Text>
-            </View>
-            <View
-              style={
-                method === 'points' ? styles.pointsPill : styles.cashPill
-              }
-            >
-              <Text
-                testID="return-detail-total"
-                style={
-                  method === 'points'
-                    ? styles.pointsPillText
-                    : styles.cashPillText
-                }
-              >
-                {method === 'points'
-                  ? `+${totalAmount} pts`
-                  : formatMoney(totalAmount)}
+              <Text variant="bodySmall" style={layout.muted}>
+                {formatDate(ret.created_at)}
               </Text>
             </View>
+            <Pill
+              tone={isPoints ? 'success' : 'warning'}
+              testID="return-detail-total"
+            >
+              {isPoints ? `+${totalAmount} pts` : formatMoney(totalAmount)}
+            </Pill>
           </View>
+          <Divider />
+          <InfoRow label="Refund Method" valueTestID="return-detail-method">
+            {isPoints ? 'Loyalty Points' : 'Cash'}
+          </InfoRow>
+          <InfoRow label="Reason" valueTestID="return-detail-reason">
+            {ret.reason || '—'}
+          </InfoRow>
+        </Section>
 
-          <View style={styles.divider} />
-
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Refund Method</Text>
-            <Text style={styles.infoValue} testID="return-detail-method">
-              {method === 'points' ? 'Loyalty Points' : 'Cash'}
+        <Section
+          title={`Returned Items (${items.length})`}
+          icon="tshirt-crew-outline"
+        >
+          {items.length === 0 ? (
+            <Text variant="bodyMedium" style={layout.muted}>
+              No item details available.
             </Text>
-          </View>
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Reason</Text>
-            <Text style={styles.infoValue} testID="return-detail-reason">
-              {ret.reason || '—'}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>
-            Returned Items ({(ret.items ?? []).length})
-          </Text>
-          {(ret.items ?? []).length === 0 ? (
-            <Text style={styles.mutedText}>No item details available.</Text>
           ) : (
-            <View style={styles.listGroup}>
-              {(ret.items ?? []).map(item => (
-                <View
-                  key={item.id}
-                  testID={`return-detail-item-${item.id}`}
-                  style={styles.lineItemRow}
-                >
-                  <View style={styles.flex}>
-                    <Text style={styles.lineItemTitle}>
+            items.map((item, index) => (
+              <View
+                key={item.id}
+                testID={`return-detail-item-${item.id}`}
+                style={layout.stack}
+              >
+                {index > 0 ? <Divider /> : null}
+                <View style={layout.rowBetween}>
+                  <View style={layout.flex}>
+                    <Text variant="titleSmall">
                       Sale Item {item.sale_item_id.slice(0, 8)}
                     </Text>
-                    <Text style={styles.metaText}>Qty: {item.qty}</Text>
+                    <Text variant="bodySmall" style={layout.muted}>
+                      Qty: {item.qty}
+                    </Text>
                   </View>
-                  <Text style={styles.lineItemAmount}>
+                  <Text variant="titleSmall" style={layout.amount}>
                     {formatMoney(item.refund_amount)}
                   </Text>
                 </View>
-              ))}
-            </View>
+              </View>
+            ))
           )}
-        </View>
+        </Section>
 
         {paymentsList.length > 0 ? (
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Refund Payments</Text>
-            <View style={styles.listGroup}>
-              {paymentsList.map(payment => (
-                <View key={payment.id} style={styles.infoRow}>
-                  <Text style={styles.metaText}>
-                    {payment.method.toUpperCase()}
-                  </Text>
-                  <Text style={styles.infoValue}>
-                    {formatMoney(payment.amount)}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          </View>
+          <Section title="Refund Payments" icon="cash-refund">
+            {paymentsList.map(payment => (
+              <InfoRow key={payment.id} label={payment.method.toUpperCase()}>
+                {formatMoney(payment.amount)}
+              </InfoRow>
+            ))}
+          </Section>
         ) : null}
 
-        <Pressable
+        <Button
           testID="return-detail-view-bill"
-          style={({ pressed }) => [
-            styles.secondaryButton,
-            pressed && styles.pressed,
-          ]}
+          mode="contained-tonal"
+          icon="receipt-text-outline"
           onPress={() =>
             navigation.navigate('BillDetails', { saleId: ret.sale_id })
           }
         >
-          <Text style={styles.secondaryButtonText}>View Original Bill</Text>
-        </Pressable>
+          View Original Bill
+        </Button>
       </ScrollView>
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#F1F5F9',
-  },
-  flex: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 16,
-    paddingBottom: 32,
-    gap: 14,
-  },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    gap: 12,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 12,
-  },
-  title: {
-    fontSize: 19,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  cashPill: {
-    backgroundColor: '#FEF3C7',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-  },
-  cashPillText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#92400E',
-  },
-  pointsPill: {
-    backgroundColor: '#DCFCE7',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-  },
-  pointsPillText: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#166534',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: '#E2E8F0',
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  listGroup: {
-    gap: 8,
-  },
-  lineItemRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 10,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
-  lineItemTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#0F172A',
-  },
-  lineItemAmount: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 10,
-  },
-  infoLabel: {
-    fontSize: 13,
-    color: '#64748B',
-    fontWeight: '500',
-  },
-  infoValue: {
-    fontSize: 14,
-    color: '#0F172A',
-    fontWeight: '600',
-  },
-  metaText: {
-    fontSize: 12,
-    color: '#64748B',
-  },
-  primaryButton: {
-    backgroundColor: '#1D4ED8',
-    borderRadius: 10,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
-  },
-  primaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  secondaryButton: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingVertical: 13,
-    alignItems: 'center',
-  },
-  secondaryButtonText: {
-    color: '#1D4ED8',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  centeredBox: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-    backgroundColor: '#F1F5F9',
-    gap: 12,
-  },
-  mutedText: {
-    fontSize: 14,
-    color: '#64748B',
-    textAlign: 'center',
-  },
-  errorText: {
-    fontSize: 14,
-    color: '#B91C1C',
-    textAlign: 'center',
-  },
-  pressed: {
-    opacity: 0.85,
-  },
-});

@@ -1,5 +1,9 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Button, IconButton, Text } from 'react-native-paper';
+import { colors } from '../../theme';
+import { layout } from '../../theme/layout';
+import { IconBubble } from '../ui';
 
 interface ColourPhotoListProps {
   colours: string[];
@@ -18,7 +22,7 @@ export function ColourPhotoList({
 }: ColourPhotoListProps) {
   return (
     <View style={styles.container}>
-      <Text style={styles.label}>Optional Photo per Colour</Text>
+      <Text variant="titleSmall">Photo per Colour (optional)</Text>
       {colours.map(colour => {
         const key = colour.trim().toLowerCase();
         const photoUri = photosByColour[key];
@@ -26,40 +30,39 @@ export function ColourPhotoList({
 
         return (
           <View key={key} style={styles.row}>
-            <View style={styles.info}>
-              <Text style={styles.colourName}>{colour}</Text>
-              <Text style={styles.photoStatus} numberOfLines={1}>
+            <IconBubble
+              icon={photoUri ? 'image-check-outline' : 'image-outline'}
+              tone={photoUri ? 'success' : 'neutral'}
+              size={36}
+            />
+            <View style={layout.flex}>
+              <Text variant="titleSmall" style={layout.bold}>
+                {colour}
+              </Text>
+              <Text variant="bodySmall" style={layout.muted} numberOfLines={1}>
                 {fileName ? `Attached: ${fileName}` : 'No photo selected'}
               </Text>
             </View>
-            <View style={styles.actions}>
-              <Pressable
-                testID={`pick-photo-${colour}`}
+            <Button
+              testID={`pick-photo-${colour}`}
+              compact
+              disabled={disabled}
+              onPress={() => onPickPhoto(colour)}
+            >
+              {photoUri ? 'Change' : 'Add Photo'}
+            </Button>
+            {photoUri ? (
+              <IconButton
+                testID={`remove-photo-${colour}`}
+                icon="close"
+                size={18}
+                iconColor={colors.danger}
+                style={styles.remove}
+                accessibilityLabel={`Remove ${colour} photo`}
                 disabled={disabled}
-                onPress={() => onPickPhoto(colour)}
-                style={({ pressed }) => [
-                  styles.pickButton,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={styles.pickButtonText}>
-                  {photoUri ? 'Change' : 'Add Photo'}
-                </Text>
-              </Pressable>
-              {photoUri ? (
-                <Pressable
-                  testID={`remove-photo-${colour}`}
-                  disabled={disabled}
-                  onPress={() => onRemovePhoto(colour)}
-                  style={({ pressed }) => [
-                    styles.removeButton,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={styles.removeButtonText}>Remove</Text>
-                </Pressable>
-              ) : null}
-            </View>
+                onPress={() => onRemovePhoto(colour)}
+              />
+            ) : null}
           </View>
         );
       })}
@@ -68,71 +71,15 @@ export function ColourPhotoList({
 }
 
 const styles = StyleSheet.create({
-  container: {
-    gap: 8,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#334155',
-  },
+  container: { gap: 8 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: 10,
-    backgroundColor: '#F8FAFC',
+    padding: 8,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderColor: colors.border,
   },
-  info: {
-    flex: 1,
-    gap: 2,
-  },
-  colourName: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#0F172A',
-  },
-  photoStatus: {
-    fontSize: 12,
-    color: '#64748B',
-  },
-  actions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  pickButton: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  pickButtonText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#1D4ED8',
-  },
-  removeButton: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  removeButtonText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#B91C1C',
-  },
-  pressed: {
-    opacity: 0.8,
-  },
+  remove: { margin: 0 },
 });

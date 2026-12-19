@@ -1,28 +1,21 @@
 import React from 'react';
-import { Button, StyleSheet, Text, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { Button } from 'react-native-paper';
+import { StateView } from '../components/ui';
 import { RootStackParamList } from '../navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Details'>;
 
 export function DetailsScreen({ navigation }: Props) {
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Details</Text>
-      <Button title="Go Back" onPress={() => navigation.goBack()} />
-    </View>
+    <StateView title="Details">
+      <Button
+        mode="contained"
+        icon="arrow-left"
+        onPress={() => navigation.goBack()}
+      >
+        Go Back
+      </Button>
+    </StateView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: '600',
-  },
-});

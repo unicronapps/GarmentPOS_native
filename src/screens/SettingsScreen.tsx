@@ -1,18 +1,20 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { CompositeScreenProps } from '@react-navigation/native';
-import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import { ScrollView, StyleSheet } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { Button, List } from 'react-native-paper';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { InfoRow, Section } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
-import { MainTabParamList, RootStackParamList } from '../navigation/types';
-
-type NavigationProp = CompositeScreenProps<
-  BottomTabScreenProps<MainTabParamList, 'Settings'>,
-  NativeStackScreenProps<RootStackParamList>
->['navigation'];
+import { RootStackParamList } from '../navigation/types';
+import { colors } from '../theme';
+import { layout } from '../theme/layout';
+import { notifySuccess } from '../utils/feedback';
 
 interface Props {
-  navigation?: NavigationProp;
+  navigation?: NativeStackScreenProps<
+    RootStackParamList,
+    'Settings'
+  >['navigation'];
 }
 
 function maskToken(token: string): string {
@@ -22,196 +24,109 @@ function maskToken(token: string): string {
   return `${token.slice(0, 8)}...${token.slice(-4)}`;
 }
 
+function renderCatalogIcon(props: { color: string; style: object }) {
+  return <List.Icon {...props} icon="tag-multiple-outline" />;
+}
+
+function renderChevron(props: { color: string; style?: object }) {
+  return <List.Icon {...props} icon="chevron-right" />;
+}
+
 export function SettingsScreen({ navigation }: Props = {}) {
   const { tenant, staff, store, signOut } = useAuth();
 
+  const handleSignOut = async () => {
+    await signOut();
+    notifySuccess('Signed out');
+  };
+
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>Settings</Text>
-
-      {staff ? (
-        <View style={styles.card} testID="settings-staff-card">
-          <Text style={styles.sectionTitle}>Staff Profile</Text>
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Name</Text>
-            <Text style={styles.rowValue}>{staff.name}</Text>
-          </View>
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Role</Text>
-            <Text style={styles.rowValue}>{staff.role}</Text>
-          </View>
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Phone</Text>
-            <Text style={styles.rowValue}>{staff.phone}</Text>
-          </View>
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Staff ID</Text>
-            <Text style={styles.rowValue}>{staff.id}</Text>
-          </View>
-        </View>
-      ) : null}
-
-      {tenant ? (
-        <View style={styles.card} testID="settings-tenant-card">
-          <Text style={styles.sectionTitle}>Store & Plan Details</Text>
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Store Name</Text>
-            <Text style={styles.rowValue}>
-              {store?.name ?? tenant.storeName}
-            </Text>
-          </View>
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Store ID</Text>
-            <Text style={styles.rowValue}>{store?.id ?? tenant.storeId}</Text>
-          </View>
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Phone Number</Text>
-            <Text style={styles.rowValue}>
-              {store?.phone ?? tenant.phoneNumber}
-            </Text>
-          </View>
-          {store?.address ? (
-            <View style={styles.row}>
-              <Text style={styles.rowLabel}>Address</Text>
-              <Text style={styles.rowValue}>{store.address}</Text>
-            </View>
-          ) : null}
-          {store?.gstin ? (
-            <View style={styles.row}>
-              <Text style={styles.rowLabel}>GSTIN</Text>
-              <Text style={styles.rowValue}>{store.gstin}</Text>
-            </View>
-          ) : null}
-          {store?.upi_id ? (
-            <View style={styles.row}>
-              <Text style={styles.rowLabel}>UPI ID</Text>
-              <Text style={styles.rowValue}>{store.upi_id}</Text>
-            </View>
-          ) : null}
-          {store ? (
-            <View style={styles.row}>
-              <Text style={styles.rowLabel}>Loyalty Rule</Text>
-              <Text style={styles.rowValue}>
-                {store.points_per_100} pts / ₹100 • ₹{store.rupees_per_point} / pt
-              </Text>
-            </View>
-          ) : null}
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Session Status</Text>
-            <Text style={styles.rowValue}>{String(tenant.validPlan)}</Text>
-          </View>
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Valid Upto</Text>
-            <Text style={styles.rowValue}>{tenant.validUpto}</Text>
-          </View>
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Access Token</Text>
-            <Text style={styles.rowValue}>{maskToken(tenant.accessToken)}</Text>
-          </View>
-        </View>
-      ) : null}
-
-      {navigation ? (
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Catalog</Text>
-          <Pressable
-            testID="settings-manage-catalog-button"
-            style={({ pressed }) => [
-              styles.manageButton,
-              pressed && styles.buttonPressed,
-            ]}
-            onPress={() => navigation.navigate('BrandsAndCategories')}
+    <SafeAreaView style={layout.screen} edges={['bottom']}>
+      <ScrollView contentContainerStyle={layout.scrollContent}>
+        {staff ? (
+          <Section
+            title="Staff Profile"
+            icon="badge-account-outline"
+            testID="settings-staff-card"
           >
-            <Text style={styles.manageButtonText}>
-              Manage Brands & Categories
-            </Text>
-          </Pressable>
-        </View>
-      ) : null}
+            <InfoRow label="Name">{staff.name}</InfoRow>
+            <InfoRow label="Role">{staff.role}</InfoRow>
+            <InfoRow label="Phone">{staff.phone}</InfoRow>
+            <InfoRow label="Staff ID">{staff.id}</InfoRow>
+          </Section>
+        ) : null}
 
-      <Pressable
-        testID="sign-out-button"
-        style={({ pressed }) => [
-          styles.signOutButton,
-          pressed && styles.buttonPressed,
-        ]}
-        onPress={signOut}
-      >
-        <Text style={styles.signOutText}>Sign Out</Text>
-      </Pressable>
-    </ScrollView>
+        {tenant ? (
+          <Section
+            title="Store & Plan Details"
+            icon="storefront-outline"
+            testID="settings-tenant-card"
+          >
+            <InfoRow label="Store Name">
+              {store?.name ?? tenant.storeName}
+            </InfoRow>
+            <InfoRow label="Store ID">{store?.id ?? tenant.storeId}</InfoRow>
+            <InfoRow label="Phone Number">
+              {store?.phone ?? tenant.phoneNumber}
+            </InfoRow>
+            {store?.address ? (
+              <InfoRow label="Address">{store.address}</InfoRow>
+            ) : null}
+            {store?.gstin ? (
+              <InfoRow label="GSTIN">{store.gstin}</InfoRow>
+            ) : null}
+            {store?.upi_id ? (
+              <InfoRow label="UPI ID">{store.upi_id}</InfoRow>
+            ) : null}
+            {store ? (
+              <InfoRow label="Loyalty Rule">
+                {store.points_per_100} pts / ₹100 • ₹{store.rupees_per_point} /
+                pt
+              </InfoRow>
+            ) : null}
+            <InfoRow label="Session Status">{String(tenant.validPlan)}</InfoRow>
+            <InfoRow label="Valid Upto">{tenant.validUpto}</InfoRow>
+            <InfoRow label="Access Token">
+              {maskToken(tenant.accessToken)}
+            </InfoRow>
+          </Section>
+        ) : null}
+
+        {navigation ? (
+          <List.Item
+            testID="settings-manage-catalog-button"
+            title="Brands & Categories"
+            description="Manage your product catalog"
+            titleStyle={layout.bold}
+            style={styles.listItem}
+            left={renderCatalogIcon}
+            right={renderChevron}
+            onPress={() => navigation.navigate('BrandsAndCategories')}
+          />
+        ) : null}
+
+        <Button
+          testID="sign-out-button"
+          mode="contained-tonal"
+          icon="logout"
+          buttonColor={colors.dangerContainer}
+          textColor={colors.onDangerContainer}
+          contentStyle={styles.signOutContent}
+          onPress={handleSignOut}
+        >
+          Sign Out
+        </Button>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flexGrow: 1,
-    padding: 20,
-    gap: 16,
-    backgroundColor: '#F8FAFC',
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  card: {
-    backgroundColor: '#FFFFFF',
+  listItem: {
+    backgroundColor: colors.surface,
     borderRadius: 12,
-    padding: 16,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    gap: 12,
+    borderColor: colors.border,
   },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#1E293B',
-  },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 12,
-  },
-  rowLabel: {
-    fontSize: 13,
-    color: '#64748B',
-    fontWeight: '500',
-  },
-  rowValue: {
-    fontSize: 13,
-    color: '#0F172A',
-    fontWeight: '600',
-    flexShrink: 1,
-    textAlign: 'right',
-  },
-  signOutButton: {
-    backgroundColor: '#DC2626',
-    borderRadius: 10,
-    paddingVertical: 14,
-    alignItems: 'center',
-  },
-  manageButton: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    alignItems: 'center',
-  },
-  manageButtonText: {
-    color: '#1D4ED8',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  signOutText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  buttonPressed: {
-    opacity: 0.85,
-  },
+  signOutContent: { height: 48 },
 });

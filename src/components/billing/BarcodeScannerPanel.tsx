@@ -1,15 +1,21 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Linking,
   PermissionsAndroid,
   Platform,
-  Pressable,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
 import { Camera, CameraType, type CodeFormat } from 'react-native-camera-kit';
+import {
+  ActivityIndicator,
+  Button,
+  Icon,
+  IconButton,
+  Text,
+} from 'react-native-paper';
+import { colors, radius } from '../../theme';
+import { haptics } from '../../utils/feedback';
 
 interface BarcodeScannerPanelProps {
   height?: number;
@@ -109,6 +115,18 @@ export function BarcodeScannerPanel({
     ensureCameraPermission();
   }, [ensureCameraPermission]);
 
+  const closeButton =
+    showCloseButton && onClose ? (
+      <Button
+        testID={`${testIDPrefix}-close-camera-button`}
+        mode="outlined"
+        textColor="#FFFFFF"
+        onPress={onClose}
+      >
+        Close
+      </Button>
+    ) : null;
+
   return (
     <View
       testID={`${testIDPrefix}-camera-scanner-container`}
@@ -122,24 +140,29 @@ export function BarcodeScannerPanel({
           style={styles.centerState}
           testID={`${testIDPrefix}-camera-checking`}
         >
-          <ActivityIndicator color="#FFFFFF" size="small" />
-          <Text style={styles.stateText}>Requesting camera permission...</Text>
+          <ActivityIndicator color="#FFFFFF" />
+          <Text variant="bodyMedium" style={styles.stateText}>
+            Requesting camera permission...
+          </Text>
         </View>
       ) : permissionState !== 'granted' ? (
         <View
           style={styles.centerState}
           testID={`${testIDPrefix}-camera-permission-denied`}
         >
-          <Text style={styles.stateTitle}>Camera Permission Required</Text>
-          <Text style={styles.stateText}>
+          <Icon source="camera-lock-outline" size={36} color="#FFFFFF" />
+          <Text variant="titleMedium" style={styles.stateTitle}>
+            Camera Permission Required
+          </Text>
+          <Text variant="bodyMedium" style={styles.stateText}>
             {permissionState === 'blocked'
               ? 'Camera access is blocked in Android settings.'
               : 'Allow camera access to scan garment barcodes.'}
           </Text>
           <View style={styles.permissionActions}>
-            <Pressable
+            <Button
               testID={`${testIDPrefix}-camera-retry-permission`}
-              style={styles.actionPill}
+              mode="contained"
               onPress={() => {
                 if (permissionState === 'blocked') {
                   Linking.openSettings().catch(() => {});
@@ -148,41 +171,33 @@ export function BarcodeScannerPanel({
                 }
               }}
             >
-              <Text style={styles.actionPillText}>
-                {permissionState === 'blocked'
-                  ? 'Open Settings'
-                  : 'Grant Permission'}
-              </Text>
-            </Pressable>
-            {showCloseButton && onClose ? (
-              <Pressable
-                testID={`${testIDPrefix}-close-camera-button`}
-                style={[styles.actionPill, styles.closePill]}
-                onPress={onClose}
-              >
-                <Text style={styles.actionPillText}>Close</Text>
-              </Pressable>
-            ) : null}
+              {permissionState === 'blocked'
+                ? 'Open Settings'
+                : 'Grant Permission'}
+            </Button>
+            {closeButton}
           </View>
         </View>
       ) : cameraError ? (
         <View style={styles.centerState} testID={`${testIDPrefix}-camera-error`}>
-          <Text style={styles.stateTitle}>Camera Unavailable</Text>
-          <Text style={styles.stateText}>{cameraError}</Text>
-          {showCloseButton && onClose ? (
-            <Pressable
-              testID={`${testIDPrefix}-close-camera-button`}
-              style={[styles.actionPill, styles.closePill]}
-              onPress={onClose}
-            >
-              <Text style={styles.actionPillText}>Close</Text>
-            </Pressable>
-          ) : null}
+          <Icon source="camera-off-outline" size={36} color="#FFFFFF" />
+          <Text variant="titleMedium" style={styles.stateTitle}>
+            Camera Unavailable
+          </Text>
+          <Text variant="bodyMedium" style={styles.stateText}>
+            {cameraError}
+          </Text>
+          {closeButton}
         </View>
       ) : !isActive ? (
-        <View style={styles.centerState} testID={`${testIDPrefix}-camera-paused`}>
-          <ActivityIndicator color="#FFFFFF" size="small" />
-          <Text style={styles.stateText}>Resuming camera...</Text>
+        <View
+          style={styles.centerState}
+          testID={`${testIDPrefix}-camera-paused`}
+        >
+          <ActivityIndicator color="#FFFFFF" />
+          <Text variant="bodyMedium" style={styles.stateText}>
+            Resuming camera...
+          </Text>
         </View>
       ) : (
         <>
@@ -193,7 +208,7 @@ export function BarcodeScannerPanel({
             scanBarcode
             showFrame
             laserColor="#22C55E"
-            frameColor="#38BDF8"
+            frameColor="#FFFFFF"
             torchMode={torchOn ? 'on' : 'off'}
             scanThrottleDelay={1500}
             allowedBarcodeTypes={ALLOWED_BARCODE_TYPES}
@@ -211,36 +226,53 @@ export function BarcodeScannerPanel({
             }}
           />
 
-          <View style={styles.topBar}>
-            <Pressable
+          <View style={styles.topBar} pointerEvents="box-none">
+            <IconButton
               testID={`${testIDPrefix}-camera-torch-button`}
+              icon={torchOn ? 'flashlight' : 'flashlight-off'}
+              accessibilityLabel={
+                torchOn ? 'Turn flash off' : 'Turn flash on'
+              }
+              iconColor={torchOn ? colors.text : '#FFFFFF'}
+              containerColor={torchOn ? '#FDE68A' : colors.scannerOverlay}
               style={styles.overlayButton}
-              onPress={() => setTorchOn(prev => !prev)}
-            >
-              <Text style={styles.overlayButtonText}>
-                {torchOn ? 'Flash: ON' : 'Flash: OFF'}
-              </Text>
-            </Pressable>
+              onPress={() => {
+                haptics.tap();
+                setTorchOn(prev => !prev);
+              }}
+            />
 
             {showCloseButton && onClose ? (
-              <Pressable
+              <IconButton
                 testID={`${testIDPrefix}-close-camera-button`}
-                style={[styles.overlayButton, styles.closeButton]}
+                icon="close"
+                accessibilityLabel="Close camera"
+                iconColor="#FFFFFF"
+                containerColor={colors.scannerOverlay}
+                style={styles.overlayButton}
                 onPress={onClose}
-              >
-                <Text style={styles.overlayButtonText}>✕ Close</Text>
-              </Pressable>
+              />
             ) : null}
           </View>
 
           <View
             testID={`${testIDPrefix}-camera-status`}
+            accessibilityLiveRegion="polite"
             style={[
               styles.statusPill,
               statusIsError ? styles.statusPillError : null,
             ]}
           >
-            <Text numberOfLines={1} style={styles.statusText}>
+            <Icon
+              source={statusIsError ? 'alert-circle-outline' : 'barcode-scan'}
+              size={16}
+              color="#FFFFFF"
+            />
+            <Text
+              variant="labelLarge"
+              numberOfLines={1}
+              style={styles.statusText}
+            >
               {statusMessage || 'Point camera at garment barcode'}
             </Text>
           </View>
@@ -253,11 +285,8 @@ export function BarcodeScannerPanel({
 const styles = StyleSheet.create({
   container: {
     width: '100%',
-    backgroundColor: '#0F172A',
+    backgroundColor: colors.scannerBackground,
     overflow: 'hidden',
-    position: 'relative',
-    borderBottomWidth: 1,
-    borderBottomColor: '#334155',
   },
   containerFlex: {
     flex: 1,
@@ -269,34 +298,12 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 8,
   },
-  stateTitle: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  stateText: {
-    color: '#CBD5E1',
-    fontSize: 13,
-    textAlign: 'center',
-  },
+  stateTitle: { color: '#FFFFFF', fontWeight: '700' },
+  stateText: { color: '#CBD5E1', textAlign: 'center' },
   permissionActions: {
     flexDirection: 'row',
     gap: 10,
     marginTop: 4,
-  },
-  actionPill: {
-    backgroundColor: '#1D4ED8',
-    borderRadius: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  closePill: {
-    backgroundColor: '#334155',
-  },
-  actionPillText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '600',
   },
   topBar: {
     position: 'absolute',
@@ -305,41 +312,23 @@ const styles = StyleSheet.create({
     right: 12,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
   },
-  overlayButton: {
-    backgroundColor: 'rgba(15, 23, 42, 0.72)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.25)',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  closeButton: {
-    backgroundColor: 'rgba(185, 28, 28, 0.85)',
-    borderColor: 'rgba(254, 202, 202, 0.45)',
-  },
-  overlayButtonText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '700',
-  },
+  overlayButton: { margin: 0 },
   statusPill: {
     position: 'absolute',
-    bottom: 10,
+    bottom: 12,
     alignSelf: 'center',
     maxWidth: '90%',
-    backgroundColor: 'rgba(15, 23, 42, 0.78)',
-    borderRadius: 999,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.scannerOverlay,
+    borderRadius: radius.pill,
     paddingHorizontal: 14,
-    paddingVertical: 6,
+    paddingVertical: 8,
   },
   statusPillError: {
-    backgroundColor: 'rgba(185, 28, 28, 0.88)',
+    backgroundColor: 'rgba(185, 28, 28, 0.92)',
   },
-  statusText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '600',
-  },
+  statusText: { color: '#FFFFFF', flexShrink: 1 },
 });

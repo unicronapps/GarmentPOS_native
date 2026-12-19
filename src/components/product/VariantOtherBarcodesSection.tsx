@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, StyleSheet, View } from 'react-native';
 import {
   ActivityIndicator,
-  Alert,
-  Pressable,
-  StyleSheet,
+  Button,
+  Divider,
+  Icon,
+  IconButton,
   Text,
-  TextInput,
-  View,
-} from 'react-native';
+} from 'react-native-paper';
 import Toast from 'react-native-toast-message';
 import {
   addVariantOtherBarcode,
@@ -16,9 +16,13 @@ import {
   fetchVariantOtherBarcodes,
   updateVariantOtherBarcode,
 } from '../../services/productService';
+import { colors, radius } from '../../theme';
+import { layout } from '../../theme/layout';
 import { VariantOtherBarcodeRecord } from '../../types/product';
+import { haptics, notifySuccess } from '../../utils/feedback';
 import { playScanFeedback } from '../../utils/scanFeedback';
 import { BarcodeScannerPanel } from '../billing/BarcodeScannerPanel';
+import { FormField, Notice } from '../ui';
 
 interface VariantOtherBarcodesSectionProps {
   variantId: string;
@@ -219,8 +223,11 @@ export function VariantOtherBarcodesSection({
       );
       setEditingId(null);
       setEditingText('');
+      setScannerTarget(null);
+      notifySuccess('Barcode updated', updated.barcode);
     } catch (err) {
       if (mountedRef.current) {
+        haptics.error();
         surfaceBarcodeError(err, 'Unable to update barcode.');
       }
     } finally {
@@ -238,6 +245,7 @@ export function VariantOtherBarcodesSection({
       if (!mountedRef.current) {
         return;
       }
+      notifySuccess('Barcode removed', item.barcode);
       setBarcodes(prev => prev.filter(entry => entry.id !== item.id));
       if (editingId === item.id) {
         setEditingId(null);
@@ -245,6 +253,7 @@ export function VariantOtherBarcodesSection({
       }
     } catch (err) {
       if (mountedRef.current) {
+        haptics.error();
         setActionError(
           err instanceof Error ? err.message : 'Unable to delete barcode.',
         );
@@ -280,14 +289,16 @@ export function VariantOtherBarcodesSection({
 
   return (
     <View style={styles.section} testID="other-barcodes-section">
-      <View style={styles.headerRow}>
-        <Text style={styles.sectionTitle}>
+      <Divider />
+      <View style={layout.rowBetween}>
+        <Text variant="titleSmall" style={layout.bold}>
           Other Barcodes ({barcodes.length})
         </Text>
-        <Pressable
+        <Button
           testID="other-barcode-add-toggle"
+          compact
+          icon={isAddOpen ? 'close' : 'plus'}
           disabled={isBusy}
-          style={styles.addToggleButton}
           onPress={() => {
             setActionError(null);
             setConflictVariantId(null);
@@ -299,17 +310,16 @@ export function VariantOtherBarcodesSection({
             });
           }}
         >
-          <Text style={styles.addToggleText}>
-            {isAddOpen ? 'Cancel' : '+ Add barcode'}
-          </Text>
-        </Pressable>
+          {isAddOpen ? 'Cancel' : 'Add barcode'}
+        </Button>
       </View>
 
       {isAddOpen ? (
-        <View style={styles.inlineEditorRow}>
-          <TextInput
+        <View style={styles.editorRow}>
+          <FormField
             testID="other-barcode-add-input"
-            style={[styles.input, styles.flex]}
+            label="Manufacturer barcode"
+            style={layout.flex}
             value={newBarcodeText}
             onChangeText={text => {
               setNewBarcodeText(text);
@@ -318,41 +328,36 @@ export function VariantOtherBarcodesSection({
                 setConflictVariantId(null);
               }
             }}
-            placeholder="Manufacturer barcode"
-            placeholderTextColor="#94A3B8"
             autoCapitalize="none"
             editable={!isAdding && !disabled}
             onSubmitEditing={handleAddBarcode}
             returnKeyType="done"
           />
-          <Pressable
+          <IconButton
             testID="other-barcode-scan-toggle"
+            icon={
+              scannerTarget === 'add' ? 'camera-off-outline' : 'barcode-scan'
+            }
+            mode="contained-tonal"
+            style={styles.editorButton}
+            accessibilityLabel={
+              scannerTarget === 'add' ? 'Hide camera' : 'Scan barcode'
+            }
             disabled={isAdding || disabled}
-            style={[
-              styles.scanMiniButton,
-              (isAdding || disabled) && styles.disabled,
-            ]}
             onPress={() =>
               setScannerTarget(prev => (prev === 'add' ? null : 'add'))
             }
-          >
-            <Text style={styles.scanMiniText}>
-              {scannerTarget === 'add' ? 'Hide' : 'Scan'}
-            </Text>
-          </Pressable>
-          <Pressable
+          />
+          <IconButton
             testID="other-barcode-add-save"
+            icon="check"
+            mode="contained"
+            style={styles.editorButton}
+            accessibilityLabel="Add barcode"
+            loading={isAdding}
             disabled={isAdding || disabled}
-            style={[
-              styles.saveMiniButton,
-              (isAdding || disabled) && styles.disabled,
-            ]}
             onPress={handleAddBarcode}
-          >
-            <Text style={styles.saveMiniText}>
-              {isAdding ? '...' : 'Add'}
-            </Text>
-          </Pressable>
+          />
         </View>
       ) : null}
 
@@ -370,57 +375,67 @@ export function VariantOtherBarcodesSection({
       ) : null}
 
       {actionError ? (
-        <View style={styles.actionErrorBox}>
-          <Text testID="other-barcode-error" style={styles.errorText}>
-            {actionError}
-          </Text>
-          {conflictVariantId ? (
-            <Text
-              testID="other-barcode-conflict-variant-id"
-              style={styles.conflictVariantText}
-            >
-              Existing Variant ID: {conflictVariantId}
-            </Text>
-          ) : null}
-        </View>
+        <Notice tone="danger" textTestID="other-barcode-error">
+          {actionError}
+        </Notice>
+      ) : null}
+      {actionError && conflictVariantId ? (
+        <Text
+          testID="other-barcode-conflict-variant-id"
+          variant="bodySmall"
+          selectable
+          style={layout.secondary}
+        >
+          Existing Variant ID: {conflictVariantId}
+        </Text>
       ) : null}
 
       {loading ? (
         <View style={styles.loadingRow} testID="other-barcode-loading">
-          <ActivityIndicator size="small" color="#1D4ED8" />
-          <Text style={styles.mutedText}>Loading other barcodes...</Text>
+          <ActivityIndicator size="small" />
+          <Text variant="bodyMedium" style={layout.muted}>
+            Loading other barcodes...
+          </Text>
         </View>
       ) : loadError ? (
-        <View style={styles.errorRow} testID="other-barcode-load-error">
-          <Text style={[styles.errorText, styles.flex]}>{loadError}</Text>
-          <Pressable
+        <View style={layout.stack} testID="other-barcode-load-error">
+          <Notice tone="danger">{loadError}</Notice>
+          <Button
             testID="other-barcode-retry"
-            style={styles.retryButton}
+            mode="contained-tonal"
+            icon="refresh"
             onPress={loadOtherBarcodes}
           >
-            <Text style={styles.retryText}>Retry</Text>
-          </Pressable>
+            Retry
+          </Button>
         </View>
       ) : barcodes.length === 0 ? (
-        <Text style={styles.mutedText} testID="other-barcode-empty">
+        <Text
+          variant="bodyMedium"
+          style={layout.muted}
+          testID="other-barcode-empty"
+        >
           No manufacturer barcodes linked yet.
         </Text>
       ) : (
-        <View style={styles.listGroup}>
+        <View style={layout.stack}>
           {barcodes.map(item => {
-            const isEditing = editingId === item.id;
             const isDeletingThis = deletingId === item.id;
 
-            if (isEditing) {
+            if (editingId === item.id) {
+              const isScanningThis =
+                typeof scannerTarget === 'object' &&
+                scannerTarget?.editId === item.id;
               return (
                 <View
                   key={item.id}
-                  style={styles.inlineEditorRow}
+                  style={styles.editorRow}
                   testID={`other-barcode-row-${item.id}`}
                 >
-                  <TextInput
+                  <FormField
                     testID={`other-barcode-edit-input-${item.id}`}
-                    style={[styles.input, styles.flex]}
+                    label="Barcode"
+                    style={layout.flex}
                     value={editingText}
                     onChangeText={text => {
                       setEditingText(text);
@@ -433,50 +448,45 @@ export function VariantOtherBarcodesSection({
                     onSubmitEditing={() => handleSaveEdit(item)}
                     returnKeyType="done"
                   />
-                  <Pressable
+                  <IconButton
                     testID={`other-barcode-edit-scan-${item.id}`}
+                    icon={isScanningThis ? 'camera-off-outline' : 'barcode-scan'}
+                    size={20}
+                    style={styles.editorButton}
+                    accessibilityLabel={
+                      isScanningThis ? 'Hide camera' : 'Scan barcode'
+                    }
                     disabled={isSavingEdit || disabled}
-                    style={[
-                      styles.scanMiniButton,
-                      (isSavingEdit || disabled) && styles.disabled,
-                    ]}
                     onPress={() =>
-                      setScannerTarget(prev =>
-                        prev &&
-                        typeof prev === 'object' &&
-                        prev.editId === item.id
-                          ? null
-                          : { editId: item.id },
+                      setScannerTarget(
+                        isScanningThis ? null : { editId: item.id },
                       )
                     }
-                  >
-                    <Text style={styles.scanMiniText}>Scan</Text>
-                  </Pressable>
-                  <Pressable
+                  />
+                  <IconButton
                     testID={`other-barcode-edit-save-${item.id}`}
+                    icon="check"
+                    size={20}
+                    mode="contained"
+                    style={styles.editorButton}
+                    accessibilityLabel="Save barcode"
+                    loading={isSavingEdit}
                     disabled={isSavingEdit || disabled}
-                    style={[
-                      styles.saveMiniButton,
-                      (isSavingEdit || disabled) && styles.disabled,
-                    ]}
                     onPress={() => handleSaveEdit(item)}
-                  >
-                    <Text style={styles.saveMiniText}>
-                      {isSavingEdit ? '...' : 'Save'}
-                    </Text>
-                  </Pressable>
-                  <Pressable
+                  />
+                  <IconButton
                     testID={`other-barcode-edit-cancel-${item.id}`}
+                    icon="close"
+                    size={20}
+                    style={styles.editorButton}
+                    accessibilityLabel="Cancel editing"
                     disabled={isSavingEdit}
-                    style={styles.cancelMiniButton}
                     onPress={() => {
                       setEditingId(null);
                       setEditingText('');
                       setActionError(null);
                     }}
-                  >
-                    <Text style={styles.cancelMiniText}>✕</Text>
-                  </Pressable>
+                  />
                 </View>
               );
             }
@@ -487,37 +497,40 @@ export function VariantOtherBarcodesSection({
                 style={styles.barcodeRow}
                 testID={`other-barcode-row-${item.id}`}
               >
+                <Icon source="barcode" size={20} color={colors.textMuted} />
                 <Text
                   numberOfLines={1}
+                  variant="bodyMedium"
                   style={styles.barcodeText}
                   testID={`other-barcode-value-${item.id}`}
                 >
                   {item.barcode}
                 </Text>
-                <View style={styles.rowActions}>
-                  <Pressable
-                    testID={`other-barcode-edit-${item.id}`}
-                    disabled={isBusy}
-                    style={styles.iconButton}
-                    onPress={() => {
-                      setActionError(null);
-                      setEditingId(item.id);
-                      setEditingText(item.barcode);
-                    }}
-                  >
-                    <Text style={styles.editIconText}>✎</Text>
-                  </Pressable>
-                  <Pressable
-                    testID={`other-barcode-delete-${item.id}`}
-                    disabled={isBusy}
-                    style={[styles.iconButton, styles.deleteIconButton]}
-                    onPress={() => confirmDelete(item)}
-                  >
-                    <Text style={styles.deleteIconText}>
-                      {isDeletingThis ? '...' : '🗑'}
-                    </Text>
-                  </Pressable>
-                </View>
+                <IconButton
+                  testID={`other-barcode-edit-${item.id}`}
+                  icon="pencil-outline"
+                  size={18}
+                  iconColor={colors.primary}
+                  style={styles.rowButton}
+                  accessibilityLabel={`Edit barcode ${item.barcode}`}
+                  disabled={isBusy}
+                  onPress={() => {
+                    setActionError(null);
+                    setEditingId(item.id);
+                    setEditingText(item.barcode);
+                  }}
+                />
+                <IconButton
+                  testID={`other-barcode-delete-${item.id}`}
+                  icon="trash-can-outline"
+                  size={18}
+                  iconColor={colors.danger}
+                  style={styles.rowButton}
+                  accessibilityLabel={`Delete barcode ${item.barcode}`}
+                  loading={isDeletingThis}
+                  disabled={isBusy}
+                  onPress={() => confirmDelete(item)}
+                />
               </View>
             );
           })}
@@ -528,187 +541,20 @@ export function VariantOtherBarcodesSection({
 }
 
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  section: {
-    borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
-    paddingTop: 12,
-    gap: 8,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
-  },
-  sectionTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#334155',
-  },
-  addToggleButton: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  addToggleText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#1D4ED8',
-  },
-  inlineEditorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    fontSize: 13,
-    color: '#0F172A',
-    backgroundColor: '#F8FAFC',
-  },
-  saveMiniButton: {
-    backgroundColor: '#1D4ED8',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  saveMiniText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  scanMiniButton: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-  },
-  scanMiniText: {
-    color: '#1D4ED8',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  scannerWrapper: {
-    borderRadius: 10,
-    overflow: 'hidden',
-  },
-  cancelMiniButton: {
-    backgroundColor: '#F1F5F9',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
-  cancelMiniText: {
-    color: '#475569',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  loadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 4,
-  },
-  errorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  retryButton: {
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  retryText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#1D4ED8',
-  },
-  listGroup: {
-    gap: 6,
-  },
+  section: { gap: 10 },
+  editorRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
+  // Lines the button up with the outlined input, whose label adds top space
+  editorButton: { margin: 0, marginTop: 7 },
+  scannerWrapper: { borderRadius: radius.md, overflow: 'hidden' },
+  loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   barcodeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: 8,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingLeft: 12,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surfaceMuted,
   },
-  barcodeText: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#0F172A',
-  },
-  rowActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  iconButton: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
-    borderWidth: 1,
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-  deleteIconButton: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
-  },
-  editIconText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#1D4ED8',
-  },
-  deleteIconText: {
-    fontSize: 13,
-    color: '#DC2626',
-  },
-  mutedText: {
-    fontSize: 12,
-    color: '#64748B',
-  },
-  errorText: {
-    fontSize: 12,
-    color: '#B91C1C',
-    fontWeight: '500',
-  },
-  actionErrorBox: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    gap: 2,
-  },
-  conflictVariantText: {
-    fontSize: 11,
-    color: '#7F1D1D',
-    fontWeight: '600',
-  },
-  disabled: {
-    opacity: 0.5,
-  },
+  barcodeText: { flex: 1, fontWeight: '600', fontVariant: ['tabular-nums'] },
+  rowButton: { margin: 0 },
 });

@@ -1,33 +1,23 @@
 import React, { useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Image,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { Button, Icon, Text } from 'react-native-paper';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { VariantOtherBarcodesSection } from '../components/product/VariantOtherBarcodesSection';
+import { InfoRow, Pill, Section, StateView, StatTile } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useProduct } from '../hooks/useProduct';
 import { RootStackParamList } from '../navigation/types';
 import { printLabels } from '../services/labelPrinterService';
+import { colors, radius } from '../theme';
+import { layout } from '../theme/layout';
+import { notifyError, notifySuccess } from '../utils/feedback';
+import { formatPrice } from '../utils/format';
 
 type Props = NativeStackScreenProps<
   RootStackParamList,
   'BarcodeVariantDetails'
 >;
-
-function formatCurrency(value: number | null | undefined): string {
-  if (value === null || value === undefined || !Number.isFinite(value)) {
-    return '—';
-  }
-  return `₹${value.toFixed(value % 1 === 0 ? 0 : 2)}`;
-}
 
 function isRenderableUri(uri: string): boolean {
   return (
@@ -146,9 +136,14 @@ export function BarcodeVariantDetailsScreen({ navigation, route }: Props) {
         ],
         { [variantInfo.id]: copies },
       );
-      Alert.alert(
+      notifySuccess(
         'Print Queued',
         `Queued ${res.totalLabels} label(s) for ${variantInfo.colour} / ${variantInfo.size} (${variantInfo.barcode}).`,
+      );
+    } catch (err) {
+      notifyError(
+        'Print Failed',
+        err instanceof Error ? err.message : 'Unable to print labels.',
       );
     } finally {
       setIsPrinting(false);
@@ -157,43 +152,36 @@ export function BarcodeVariantDetailsScreen({ navigation, route }: Props) {
 
   if (loading && !variantInfo) {
     return (
-      <SafeAreaView
-        style={styles.centeredBox}
+      <StateView
+        loading
         testID="scanned-variant-loading"
-      >
-        <ActivityIndicator size="large" color="#1D4ED8" />
-        <Text style={styles.stateText}>Loading scanned variant...</Text>
-      </SafeAreaView>
+        message="Loading scanned variant..."
+      />
     );
   }
 
   if (error && !variantInfo) {
     return (
-      <SafeAreaView style={styles.centeredBox} testID="scanned-variant-error">
-        <Text style={styles.errorTitle}>Unable to Load Variant</Text>
-        <Text style={styles.stateText}>{error}</Text>
-        <Pressable
-          testID="scanned-variant-retry"
-          style={styles.primaryButton}
-          onPress={refetch}
-        >
-          <Text style={styles.primaryButtonText}>Retry</Text>
-        </Pressable>
-      </SafeAreaView>
+      <StateView
+        testID="scanned-variant-error"
+        tone="danger"
+        icon="cloud-alert-outline"
+        title="Unable to Load Variant"
+        message={error}
+        actionTestID="scanned-variant-retry"
+        onRetry={refetch}
+      />
     );
   }
 
   if ((notFound && !variantInfo) || !variantInfo) {
     return (
-      <SafeAreaView
-        style={styles.centeredBox}
+      <StateView
         testID="scanned-variant-not-found"
-      >
-        <Text style={styles.errorTitle}>Variant Not Found</Text>
-        <Text style={styles.stateText}>
-          We could not find details for this barcode variant.
-        </Text>
-      </SafeAreaView>
+        icon="magnify-close"
+        title="Variant Not Found"
+        message="We could not find details for this barcode variant."
+      />
     );
   }
 
@@ -209,146 +197,113 @@ export function BarcodeVariantDetailsScreen({ navigation, route }: Props) {
       : isLow
         ? '⚠ Low Stock'
         : 'In Stock';
+  const statusTone = !variantInfo.isActive
+    ? 'neutral'
+    : isOut
+      ? 'danger'
+      : isLow
+        ? 'warning'
+        : 'success';
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['bottom']}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* Colour Photo Card (only this variant's colour) */}
-        <View style={styles.photoCard}>
-          {colourPhotoUri && isRenderableUri(colourPhotoUri) ? (
-            <Image
-              source={{ uri: colourPhotoUri }}
-              style={styles.heroPhoto}
-              resizeMode="cover"
-              testID="scanned-variant-photo"
+    <SafeAreaView style={layout.screen} edges={['bottom']}>
+      <ScrollView
+        contentContainerStyle={layout.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* Colour Photo (only this variant's colour) */}
+        {colourPhotoUri && isRenderableUri(colourPhotoUri) ? (
+          <Image
+            source={{ uri: colourPhotoUri }}
+            style={styles.heroPhoto}
+            resizeMode="cover"
+            testID="scanned-variant-photo"
+          />
+        ) : (
+          <View
+            style={styles.photoPlaceholder}
+            testID="scanned-variant-no-photo"
+          >
+            <Icon
+              source="image-off-outline"
+              size={32}
+              color={colors.textMuted}
             />
-          ) : (
-            <View
-              style={styles.photoPlaceholder}
-              testID="scanned-variant-no-photo"
-            >
-              <Text style={styles.photoPlaceholderText}>
-                {loading
-                  ? `Loading ${variantInfo.colour} photo...`
-                  : `No photo for ${variantInfo.colour}`}
-              </Text>
-            </View>
-          )}
-        </View>
+            <Text variant="bodyMedium" style={layout.muted}>
+              {loading
+                ? `Loading ${variantInfo.colour} photo...`
+                : `No photo for ${variantInfo.colour}`}
+            </Text>
+          </View>
+        )}
 
         {/* Focused Variant Summary Card */}
-        <View style={styles.card}>
-          <View style={styles.headerRow}>
-            <View style={styles.flex}>
+        <Section>
+          <View style={layout.rowTop}>
+            <View style={layout.flex}>
               <Text
-                style={styles.productName}
+                variant="titleLarge"
+                style={layout.bold}
                 testID="scanned-variant-product-name"
               >
                 {variantInfo.productName}
               </Text>
-              <Text style={styles.metaText}>
+              <Text variant="bodyMedium" style={layout.muted}>
                 {[variantInfo.brand, variantInfo.category]
                   .filter(Boolean)
                   .join(' • ') || 'Garment Variant'}
               </Text>
             </View>
-            <View
-              style={[
-                styles.statusBadge,
-                !variantInfo.isActive
-                  ? styles.badgeInactive
-                  : isOut
-                    ? styles.badgeOut
-                    : isLow
-                      ? styles.badgeLow
-                      : styles.badgeOk,
-              ]}
+            <Pill tone={statusTone} testID="scanned-variant-status">
+              {statusLabel}
+            </Pill>
+          </View>
+
+          <View style={layout.row}>
+            <StatTile label="Colour" valueTestID="scanned-variant-colour">
+              {variantInfo.colour}
+            </StatTile>
+            <StatTile label="Size" valueTestID="scanned-variant-size">
+              {variantInfo.size}
+            </StatTile>
+            <StatTile
+              label="Stock"
+              tone={statusTone}
+              valueTestID="scanned-variant-stock"
             >
-              <Text
-                testID="scanned-variant-status"
-                style={[
-                  styles.statusBadgeText,
-                  !variantInfo.isActive
-                    ? styles.badgeInactiveText
-                    : isOut
-                      ? styles.badgeOutText
-                      : isLow
-                        ? styles.badgeLowText
-                        : styles.badgeOkText,
-                ]}
-              >
-                {statusLabel}
-              </Text>
-            </View>
+              {variantInfo.stockQty} pcs
+            </StatTile>
           </View>
 
-          <View style={styles.variantHighlightRow}>
-            <View style={styles.highlightChip}>
-              <Text style={styles.highlightLabel}>Colour</Text>
-              <Text
-                style={styles.highlightValue}
-                testID="scanned-variant-colour"
-              >
-                {variantInfo.colour}
-              </Text>
-            </View>
-            <View style={styles.highlightChip}>
-              <Text style={styles.highlightLabel}>Size</Text>
-              <Text style={styles.highlightValue} testID="scanned-variant-size">
-                {variantInfo.size}
-              </Text>
-            </View>
-            <View style={styles.highlightChip}>
-              <Text style={styles.highlightLabel}>Stock</Text>
-              <Text
-                style={styles.highlightValue}
-                testID="scanned-variant-stock"
-              >
-                {variantInfo.stockQty} pcs
-              </Text>
-            </View>
-          </View>
-
-          <View style={styles.infoGrid}>
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Selling Price</Text>
-              <Text
-                style={styles.infoValue}
-                testID="scanned-variant-selling-price"
-              >
-                {formatCurrency(variantInfo.sellingPrice)}
-              </Text>
-            </View>
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>MRP</Text>
-              <Text style={styles.infoValue} testID="scanned-variant-mrp">
-                {formatCurrency(variantInfo.mrp)}
-              </Text>
-            </View>
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Barcode</Text>
-              <Text style={styles.infoValue} testID="scanned-variant-barcode">
-                {variantInfo.barcode}
-              </Text>
-            </View>
+          <View style={layout.stack}>
+            <InfoRow
+              label="Selling Price"
+              emphasis
+              valueTestID="scanned-variant-selling-price"
+            >
+              {formatPrice(variantInfo.sellingPrice)}
+            </InfoRow>
+            <InfoRow label="MRP" valueTestID="scanned-variant-mrp">
+              {formatPrice(variantInfo.mrp)}
+            </InfoRow>
+            <InfoRow label="Barcode" valueTestID="scanned-variant-barcode">
+              {variantInfo.barcode}
+            </InfoRow>
             {variantInfo.hsnCode ? (
-              <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>HSN Code</Text>
-                <Text style={styles.infoValue}>{variantInfo.hsnCode}</Text>
-              </View>
+              <InfoRow label="HSN Code">{variantInfo.hsnCode}</InfoRow>
             ) : null}
             {variantInfo.gstRate !== null ? (
-              <View style={styles.infoRow}>
-                <Text style={styles.infoLabel}>GST Rate</Text>
-                <Text style={styles.infoValue}>{variantInfo.gstRate}%</Text>
-              </View>
+              <InfoRow label="GST Rate">{variantInfo.gstRate}%</InfoRow>
             ) : null}
           </View>
 
-          <View style={styles.actionRow}>
-            <Pressable
+          <View style={layout.row}>
+            <Button
               testID="scanned-variant-movements-button"
-              style={styles.secondaryButton}
+              mode="outlined"
+              icon="history"
+              compact
+              style={layout.flex}
               onPress={() =>
                 navigation.navigate('StockMovements', {
                   productId,
@@ -357,228 +312,58 @@ export function BarcodeVariantDetailsScreen({ navigation, route }: Props) {
                 })
               }
             >
-              <Text style={styles.secondaryButtonText}>Stock History</Text>
-            </Pressable>
-            <Pressable
+              Stock History
+            </Button>
+            <Button
               testID="scanned-variant-print-button"
+              mode="contained-tonal"
+              icon="printer-outline"
+              compact
+              style={layout.flex}
+              loading={isPrinting}
               disabled={isPrinting}
-              style={styles.secondaryButton}
               onPress={handlePrintLabel}
             >
-              <Text style={styles.secondaryButtonText}>
-                {isPrinting ? 'Printing...' : 'Print Label'}
-              </Text>
-            </Pressable>
+              {isPrinting ? 'Printing...' : 'Print Label'}
+            </Button>
           </View>
 
           <VariantOtherBarcodesSection
             variantId={variantInfo.id}
             accessToken={accessToken}
           />
-        </View>
+        </Section>
 
-        <Pressable
+        <Button
           testID="see-other-variants-button"
-          style={({ pressed }) => [
-            styles.primaryButton,
-            pressed && styles.pressed,
-          ]}
+          mode="contained"
+          icon="grid"
+          contentStyle={styles.primaryContent}
           onPress={() => navigation.navigate('ProductDetails', { productId })}
         >
-          <Text style={styles.primaryButtonText}>
-            See other sizes and colour stock
-          </Text>
-        </Pressable>
+          See other sizes and colour stock
+        </Button>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#F1F5F9',
-  },
-  flex: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 16,
-    paddingBottom: 32,
-    gap: 14,
-  },
-  centeredBox: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-    backgroundColor: '#F1F5F9',
-    gap: 12,
-  },
-  errorTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  stateText: {
-    fontSize: 14,
-    color: '#475569',
-    textAlign: 'center',
-  },
-  photoCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-  },
   heroPhoto: {
     width: '100%',
-    height: 220,
-    backgroundColor: '#E2E8F0',
+    height: 260,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surfaceMuted,
   },
   photoPlaceholder: {
-    height: 150,
+    height: 140,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F8FAFC',
-    padding: 16,
-  },
-  photoPlaceholderText: {
-    fontSize: 13,
-    color: '#64748B',
-    fontWeight: '500',
-  },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    gap: 14,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  productName: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  metaText: {
-    fontSize: 13,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  statusBadge: {
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  badgeOk: {
-    backgroundColor: '#DCFCE7',
-  },
-  badgeOkText: {
-    color: '#166534',
-  },
-  badgeLow: {
-    backgroundColor: '#FEF3C7',
-  },
-  badgeLowText: {
-    color: '#92400E',
-  },
-  badgeOut: {
-    backgroundColor: '#FEE2E2',
-  },
-  badgeOutText: {
-    color: '#B91C1C',
-  },
-  badgeInactive: {
-    backgroundColor: '#E2E8F0',
-  },
-  badgeInactiveText: {
-    color: '#475569',
-  },
-  statusBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  variantHighlightRow: {
-    flexDirection: 'row',
     gap: 8,
+    backgroundColor: colors.surface,
   },
-  highlightChip: {
-    flex: 1,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 10,
-    padding: 10,
-    gap: 2,
-  },
-  highlightLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#64748B',
-  },
-  highlightValue: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  infoGrid: {
-    gap: 8,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 10,
-  },
-  infoLabel: {
-    fontSize: 13,
-    color: '#64748B',
-    fontWeight: '500',
-  },
-  infoValue: {
-    fontSize: 14,
-    color: '#0F172A',
-    fontWeight: '600',
-  },
-  actionRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  secondaryButton: {
-    flex: 1,
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingVertical: 10,
-    alignItems: 'center',
-  },
-  secondaryButtonText: {
-    color: '#1D4ED8',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  primaryButton: {
-    backgroundColor: '#1D4ED8',
-    borderRadius: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 18,
-    alignItems: 'center',
-  },
-  primaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  pressed: {
-    opacity: 0.85,
-  },
+  primaryContent: { height: 48 },
 });

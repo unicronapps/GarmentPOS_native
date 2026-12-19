@@ -1,11 +1,9 @@
 import React, { useState } from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Button, Text } from 'react-native-paper';
+import { layout } from '../../theme/layout';
+import { haptics } from '../../utils/feedback';
+import { FormField, SelectChip } from '../ui';
 
 interface ChipSelectorProps {
   label: string;
@@ -44,6 +42,7 @@ export function ChipSelector({
       option => option.trim().toLowerCase() === trimmed.toLowerCase(),
     );
     if (existingMatch) {
+      haptics.error();
       setErrorMessage(
         `"${trimmed}" already exists as "${existingMatch}". Tap its chip above.`,
       );
@@ -51,42 +50,35 @@ export function ChipSelector({
     }
 
     setErrorMessage(null);
+    haptics.success();
     onAddCustom(trimmed);
     setCustomValue('');
   };
 
   return (
     <View style={styles.container}>
-      <Text style={styles.label}>{label}</Text>
-      <View style={styles.chipsWrap}>
-        {options.map(option => {
-          const isSelected = selectedLower.has(option.trim().toLowerCase());
-          return (
-            <Pressable
-              key={option}
-              testID={`${testIDPrefix}-chip-${option}`}
-              disabled={disabled}
-              onPress={() => onToggle(option)}
-              style={({ pressed }) => [
-                styles.chip,
-                isSelected && styles.chipSelected,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text
-                style={[styles.chipText, isSelected && styles.chipTextSelected]}
-              >
-                {option}
-              </Text>
-            </Pressable>
-          );
-        })}
+      <Text variant="titleSmall">{label}</Text>
+      <View style={layout.wrap}>
+        {options.map(option => (
+          <SelectChip
+            key={option}
+            testID={`${testIDPrefix}-chip-${option}`}
+            selected={selectedLower.has(option.trim().toLowerCase())}
+            disabled={disabled}
+            onPress={() => onToggle(option)}
+          >
+            {option}
+          </SelectChip>
+        ))}
       </View>
 
-      <View style={styles.customRow}>
-        <TextInput
+      <View style={layout.rowTop}>
+        <FormField
           testID={`${testIDPrefix}-custom-input`}
-          style={[styles.input, errorMessage ? styles.inputError : null]}
+          label={placeholder}
+          style={layout.flex}
+          error={errorMessage}
+          errorTestID={`${testIDPrefix}-error`}
           value={customValue}
           onChangeText={text => {
             setCustomValue(text);
@@ -94,110 +86,25 @@ export function ChipSelector({
               setErrorMessage(null);
             }
           }}
-          placeholder={placeholder}
-          placeholderTextColor="#94A3B8"
           editable={!disabled}
           returnKeyType="done"
           onSubmitEditing={handleAdd}
         />
-        <Pressable
+        <Button
           testID={`${testIDPrefix}-add-button`}
+          mode="contained-tonal"
+          style={styles.addButton}
           disabled={disabled}
           onPress={handleAdd}
-          style={({ pressed }) => [
-            styles.addButton,
-            pressed && styles.pressed,
-            disabled && styles.disabled,
-          ]}
         >
-          <Text style={styles.addButtonText}>Add</Text>
-        </Pressable>
+          Add
+        </Button>
       </View>
-
-      {errorMessage ? (
-        <Text testID={`${testIDPrefix}-error`} style={styles.errorText}>
-          {errorMessage}
-        </Text>
-      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    gap: 8,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#334155',
-  },
-  chipsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    backgroundColor: '#F8FAFC',
-  },
-  chipSelected: {
-    backgroundColor: '#1D4ED8',
-    borderColor: '#1D4ED8',
-  },
-  chipText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#334155',
-  },
-  chipTextSelected: {
-    color: '#FFFFFF',
-  },
-  customRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  input: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: '#0F172A',
-    backgroundColor: '#F8FAFC',
-  },
-  inputError: {
-    borderColor: '#DC2626',
-  },
-  addButton: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#BFDBFE',
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-  addButtonText: {
-    color: '#1D4ED8',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  errorText: {
-    color: '#B91C1C',
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  pressed: {
-    opacity: 0.8,
-  },
-  disabled: {
-    opacity: 0.5,
-  },
+  container: { gap: 10 },
+  addButton: { marginTop: 8 },
 });
