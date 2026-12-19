@@ -3,12 +3,15 @@ import { ScrollView, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Button, Divider, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { VariantLine } from '../components/billing/VariantLine';
 import { InfoRow, Pill, Section, StateView } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { RootStackParamList } from '../navigation/types';
+import { useVariantLabels } from '../hooks/useVariantLabels';
 import { fetchReturnById } from '../services/returnsService';
+import { fetchSaleById } from '../services/salesService';
 import { layout } from '../theme/layout';
-import { ReturnRecord } from '../types/billing';
+import { ReturnRecord, SaleRecord } from '../types/billing';
 import { formatDate, formatMoney } from '../utils/format';
 import {
   resolveReturnAmount,
@@ -22,11 +25,34 @@ export function ReturnDetailsScreen({ navigation, route }: Props) {
   const { accessToken, isRestoring } = useAuth();
 
   const [ret, setRet] = useState<ReturnRecord | null>(initialReturn ?? null);
+  const [sale, setSale] = useState<SaleRecord | null>(null);
   const [loading, setLoading] = useState(!initialReturn);
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
 
   const requestSeqRef = useRef(0);
+
+  // A return only stores the bill's line ids, so the bill gives the garments
+  const saleId = ret?.sale_id;
+  useEffect(() => {
+    if (isRestoring || !saleId) {
+      return;
+    }
+    let active = true;
+    fetchSaleById(saleId, accessToken)
+      .then(result => {
+        if (active) {
+          setSale(result);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isRestoring, saleId, accessToken]);
+
+  const saleItems = sale?.items ?? [];
+  const labels = useVariantLabels(saleItems.map(item => item.variant_id));
 
   const loadReturnDetails = useCallback(async () => {
     requestSeqRef.current += 1;
@@ -59,9 +85,7 @@ export function ReturnDetailsScreen({ navigation, route }: Props) {
       }
       if (!initialReturn) {
         setError(
-          err instanceof Error
-            ? err.message
-            : 'Unable to load return details.',
+          err instanceof Error ? err.message : 'Unable to load return details.',
         );
       }
     } finally {
@@ -158,28 +182,35 @@ export function ReturnDetailsScreen({ navigation, route }: Props) {
               No item details available.
             </Text>
           ) : (
-            items.map((item, index) => (
-              <View
-                key={item.id}
-                testID={`return-detail-item-${item.id}`}
-                style={layout.stack}
-              >
-                {index > 0 ? <Divider /> : null}
-                <View style={layout.rowBetween}>
-                  <View style={layout.flex}>
-                    <Text variant="titleSmall">
-                      Sale Item {item.sale_item_id.slice(0, 8)}
-                    </Text>
-                    <Text variant="bodySmall" style={layout.muted}>
-                      Qty: {item.qty}
+            items.map((item, index) => {
+              const line = saleItems.find(s => s.id === item.sale_item_id);
+              const info = line ? labels[line.variant_id] : undefined;
+              return (
+                <View
+                  key={item.id}
+                  testID={`return-detail-item-${item.id}`}
+                  style={layout.stack}
+                >
+                  {index > 0 ? <Divider /> : null}
+                  <View style={layout.rowBetween}>
+                    <View style={layout.flex}>
+                      <Text variant="titleSmall" style={layout.bold}>
+                        {info ? info.productName : `Item ${index + 1}`}
+                      </Text>
+                      {info ? (
+                        <VariantLine colour={info.colour} size={info.size} />
+                      ) : null}
+                      <Text variant="bodySmall" style={layout.muted}>
+                        Qty: {item.qty}
+                      </Text>
+                    </View>
+                    <Text variant="titleSmall" style={layout.amount}>
+                      {formatMoney(item.refund_amount)}
                     </Text>
                   </View>
-                  <Text variant="titleSmall" style={layout.amount}>
-                    {formatMoney(item.refund_amount)}
-                  </Text>
                 </View>
-              </View>
-            ))
+              );
+            })
           )}
         </Section>
 

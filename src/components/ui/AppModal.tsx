@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
+  Animated,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -9,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { IconButton, Surface, Text } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, spacing } from '../../theme';
 import { AppToast } from './AppToast';
 
@@ -26,6 +28,8 @@ interface AppModalProps {
   scrollable?: boolean;
   /** Close on backdrop tap. Leave off for forms so typed input is not lost. */
   dismissable?: boolean;
+  /** `sheet` slides up from the bottom edge, within thumb reach. */
+  variant?: 'dialog' | 'sheet';
   children?: React.ReactNode;
 }
 
@@ -44,8 +48,27 @@ export function AppModal({
   footer,
   scrollable = false,
   dismissable = false,
+  variant = 'dialog',
   children,
 }: AppModalProps) {
+  const insets = useSafeAreaInsets();
+  const isSheet = variant === 'sheet';
+  const slide = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (!isSheet || !visible) {
+      return;
+    }
+    slide.setValue(SHEET_TRAVEL);
+    const animation = Animated.timing(slide, {
+      toValue: 0,
+      duration: 220,
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [isSheet, visible, slide]);
+
   return (
     <Modal
       visible={visible}
@@ -56,7 +79,7 @@ export function AppModal({
       onRequestClose={onClose}
     >
       <KeyboardAvoidingView
-        style={styles.backdrop}
+        style={[styles.backdrop, isSheet && styles.sheetBackdrop]}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         testID={testID}
       >
@@ -67,50 +90,69 @@ export function AppModal({
             onPress={onClose}
           />
         ) : null}
-        <Surface elevation={3} style={styles.card}>
-          <View style={styles.header}>
-            <View style={styles.headerText}>
-              <Text variant="titleLarge" style={styles.title}>
-                {title}
-              </Text>
-              {subtitle ? (
-                <Text variant="bodyMedium" style={styles.subtitle}>
-                  {subtitle}
+        <Animated.View
+          style={[
+            styles.frame,
+            isSheet && styles.sheetFrame,
+            { transform: [{ translateY: slide }] },
+          ]}
+        >
+          <Surface
+            elevation={3}
+            style={[
+              styles.card,
+              isSheet && styles.sheet,
+              isSheet && { paddingBottom: Math.max(insets.bottom, spacing.lg) },
+            ]}
+          >
+            {isSheet ? <View style={styles.handle} /> : null}
+            <View style={styles.header}>
+              <View style={styles.headerText}>
+                <Text variant="titleLarge" style={styles.title}>
+                  {title}
                 </Text>
+                {subtitle ? (
+                  <Text variant="bodyMedium" style={styles.subtitle}>
+                    {subtitle}
+                  </Text>
+                ) : null}
+              </View>
+              {headerRight}
+              {closeTestID ? (
+                <IconButton
+                  testID={closeTestID}
+                  icon="close"
+                  accessibilityLabel="Close"
+                  style={styles.close}
+                  onPress={onClose}
+                />
               ) : null}
             </View>
-            {headerRight}
-            {closeTestID ? (
-              <IconButton
-                testID={closeTestID}
-                icon="close"
-                accessibilityLabel="Close"
-                style={styles.close}
-                onPress={onClose}
-              />
-            ) : null}
-          </View>
 
-          {scrollable ? (
-            <ScrollView
-              style={styles.body}
-              contentContainerStyle={styles.bodyContent}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-            >
-              {children}
-            </ScrollView>
-          ) : (
-            <View style={[styles.body, styles.bodyContent]}>{children}</View>
-          )}
+            {scrollable ? (
+              <ScrollView
+                style={styles.body}
+                contentContainerStyle={styles.bodyContent}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+              >
+                {children}
+              </ScrollView>
+            ) : (
+              <View style={[styles.body, styles.bodyContent]}>{children}</View>
+            )}
 
-          {footer ? <View style={styles.footer}>{footer}</View> : null}
-        </Surface>
+            {footer ? <View style={styles.footer}>{footer}</View> : null}
+          </Surface>
+        </Animated.View>
       </KeyboardAvoidingView>
       {visible ? <AppToast /> : null}
     </Modal>
   );
 }
+
+/** Enough to start the sheet visibly lower; the fade hides the rest. */
+const SHEET_TRAVEL = 320;
 
 const styles = StyleSheet.create({
   backdrop: {
@@ -120,10 +162,19 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     backgroundColor: colors.scrim,
   },
+  sheetBackdrop: { justifyContent: 'flex-end', padding: 0 },
+  frame: { width: '100%', maxWidth: 480, maxHeight: '86%' },
+  sheetFrame: { maxWidth: 600, maxHeight: '92%' },
+  sheet: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
+  handle: {
+    alignSelf: 'center',
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.border,
+  },
   card: {
-    width: '100%',
-    maxWidth: 480,
-    maxHeight: '86%',
+    flexShrink: 1,
     borderRadius: radius.lg + 4,
     padding: spacing.lg + 2,
     gap: spacing.md,

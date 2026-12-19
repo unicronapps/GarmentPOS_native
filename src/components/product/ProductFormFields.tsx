@@ -318,7 +318,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#A9B4C4',
+    borderColor: colors.outline,
     borderRadius: 10,
     backgroundColor: colors.surface,
   },

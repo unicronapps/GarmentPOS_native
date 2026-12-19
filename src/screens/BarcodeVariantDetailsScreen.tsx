@@ -3,6 +3,7 @@ import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Button, Icon, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { isRenderableUri } from '../utils/stock';
 import { VariantOtherBarcodesSection } from '../components/product/VariantOtherBarcodesSection';
 import { InfoRow, Pill, Section, StateView, StatTile } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
@@ -18,16 +19,6 @@ type Props = NativeStackScreenProps<
   RootStackParamList,
   'BarcodeVariantDetails'
 >;
-
-function isRenderableUri(uri: string): boolean {
-  return (
-    uri.startsWith('http://') ||
-    uri.startsWith('https://') ||
-    uri.startsWith('file://') ||
-    uri.startsWith('content://') ||
-    uri.startsWith('data:')
-  );
-}
 
 export function BarcodeVariantDetailsScreen({ navigation, route }: Props) {
   const { productId, variantId, initialVariant } = route.params;

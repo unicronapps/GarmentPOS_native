@@ -9,9 +9,9 @@ import { ApiVariantByBarcodeResponse } from '../types/product';
 
 export type MainTabParamList = {
   Home: undefined;
-  Bills: { customerId?: string; customerName?: string } | undefined;
+  Bills: undefined;
   NewBill: undefined;
-  Returns: undefined;
+  Products: { lowStock?: boolean } | undefined;
   Customers: undefined;
 };
 
@@ -35,6 +35,12 @@ export type RootStackParamList = {
         exchangeFromBillNo?: number | string;
       }
     | undefined;
+  BillSuccess: {
+    sale: SaleRecord;
+    customer: CustomerRecord | null;
+    variantLabels: Record<string, VariantLabelInfo>;
+    changeDue?: number;
+  };
   BillDetails: {
     saleId: string;
     initialSale?: SaleRecord;

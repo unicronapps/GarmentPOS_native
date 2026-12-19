@@ -277,7 +277,7 @@ const styles = StyleSheet.create({
   qtyInput: {
     height: 40,
     borderWidth: 1,
-    borderColor: '#A9B4C4',
+    borderColor: colors.outline,
     borderRadius: radius.sm,
     paddingHorizontal: 8,
     paddingVertical: 0,

@@ -28,6 +28,8 @@ import { layout } from '../theme/layout';
 import { ProductVariantDetail } from '../types/product';
 import { haptics, notifyError, notifySuccess } from '../utils/feedback';
 import { formatPrice } from '../utils/format';
+import { isRenderableUri } from '../utils/stock';
+import { swatchColor } from '../utils/swatch';
 import { getVariantCellKey } from '../utils/variantGrid';
 import { VariantOtherBarcodesSection } from '../components/product/VariantOtherBarcodesSection';
 
@@ -37,18 +39,6 @@ const COLOUR_COL_WIDTH = 104;
 const SIZE_COL_WIDTH = 96;
 const HEADER_HEIGHT = 42;
 const ROW_HEIGHT = 68;
-
-const SWATCH_COLORS: Record<string, string> = {
-  navy: '#1E3A8A',
-  white: '#F8FAFC',
-  olive: '#4D7C0F',
-  black: '#0F172A',
-  blue: '#2563EB',
-  red: '#DC2626',
-  green: '#16A34A',
-  grey: '#64748B',
-  beige: '#D6D3D1',
-};
 
 function getStockStatus(variant: ProductVariantDetail): {
   label: string;
@@ -64,16 +54,6 @@ function getStockStatus(variant: ProductVariantDetail): {
     return { label: '⚠ Low', tone: 'warning' };
   }
   return { label: 'OK', tone: 'success' };
-}
-
-function isRenderableUri(uri: string): boolean {
-  return (
-    uri.startsWith('http://') ||
-    uri.startsWith('https://') ||
-    uri.startsWith('file://') ||
-    uri.startsWith('content://') ||
-    uri.startsWith('data:')
-  );
 }
 
 export function ProductDetailsScreen({ navigation, route }: Props) {
@@ -295,8 +275,7 @@ export function ProductDetailsScreen({ navigation, route }: Props) {
     );
   }
 
-  const swatchBg =
-    SWATCH_COLORS[selectedColour.trim().toLowerCase()] ?? '#CBD5E1';
+  const swatchBg = swatchColor(selectedColour);
 
   return (
     <SafeAreaView style={layout.screen} edges={['bottom']}>

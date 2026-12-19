@@ -239,6 +239,10 @@ describe('BrandsAndCategoriesScreen', () => {
           .children,
       ).toBe('T-Shirts');
 
+      await ReactTestRenderer.act(async () => {
+        tree.root.findByProps({ testID: 'catalog-open-add' }).props.onPress();
+      });
+
       // Reject empty name
       await ReactTestRenderer.act(async () => {
         await tree.root
@@ -263,6 +267,17 @@ describe('BrandsAndCategoriesScreen', () => {
       expect(
         tree.root.findByProps({ testID: 'catalog-form-error' }).props.children,
       ).toContain('already exists');
+
+      // Existing names are not suggested; a tap fills in the others
+      expect(
+        tree.root.findAllByProps({ testID: 'catalog-suggestion-T-Shirts' }),
+      ).toHaveLength(0);
+      await ReactTestRenderer.act(async () => {
+        tree.root.findByProps({ testID: 'catalog-suggestion-Sarees' }).props.onPress();
+      });
+      expect(
+        tree.root.findByProps({ testID: 'catalog-add-input' }).props.value,
+      ).toBe('Sarees');
 
       // Create trimmed category
       await ReactTestRenderer.act(async () => {
@@ -386,6 +401,10 @@ describe('BrandsAndCategoriesScreen', () => {
         tree.root.findByProps({ testID: 'catalog-item-name-brand-1' }).props
           .children,
       ).toBe('HouseBrand');
+
+      await ReactTestRenderer.act(async () => {
+        tree.root.findByProps({ testID: 'catalog-open-add' }).props.onPress();
+      });
 
       // Add brand
       await ReactTestRenderer.act(async () => {

@@ -1,12 +1,27 @@
-import { DefaultTheme, Theme as NavigationTheme } from '@react-navigation/native';
-import { MD3LightTheme, MD3Theme } from 'react-native-paper';
+import {
+  DefaultTheme,
+  Theme as NavigationTheme,
+} from '@react-navigation/native';
+import { configureFonts, MD3LightTheme, MD3Theme } from 'react-native-paper';
+
+/** Registered in MainApplication.kt and Info.plist. */
+export const fontFamily = 'Plus Jakarta Sans';
 
 /** Brand palette. Screens should use these instead of hard-coded hex values. */
 export const colors = {
-  primary: '#1D4ED8',
+  primary: '#4338CA',
   onPrimary: '#FFFFFF',
-  primaryContainer: '#DFE7FF',
-  onPrimaryContainer: '#16307F',
+  primaryContainer: '#E9E7FC',
+  onPrimaryContainer: '#2E2A78',
+
+  /** Deep indigo surface of the tab dock. */
+  ink: '#1E1B4B',
+  inkRaised: '#3A3680',
+  onInk: '#FFFFFF',
+  onInkMuted: '#BDBCE3',
+  /** Marigold. Only for actions that start or finish a sale. */
+  accent: '#F7A928',
+  onAccent: '#1E1B4B',
 
   success: '#15803D',
   successContainer: '#DCFCE7',
@@ -20,19 +35,21 @@ export const colors = {
   dangerContainer: '#FEE4E2',
   onDangerContainer: '#991B1B',
 
-  background: '#F4F6FB',
+  background: '#F5F4FA',
   surface: '#FFFFFF',
-  surfaceMuted: '#F1F4F9',
-  border: '#DDE3EC',
+  surfaceMuted: '#F2F1F8',
+  border: '#E4E2EE',
 
-  text: '#0F172A',
-  textSecondary: '#475569',
-  textMuted: '#64748B',
+  outline: '#A9A7BF',
+
+  text: '#17152F',
+  textSecondary: '#4A4863',
+  textMuted: '#66647F',
 
   whatsapp: '#128C4B',
-  scrim: 'rgba(15, 23, 42, 0.55)',
-  scannerBackground: '#0F172A',
-  scannerOverlay: 'rgba(15, 23, 42, 0.78)',
+  scrim: 'rgba(23, 21, 47, 0.55)',
+  scannerBackground: '#17152F',
+  scannerOverlay: 'rgba(23, 21, 47, 0.78)',
 };
 
 export type Tone = 'primary' | 'success' | 'warning' | 'danger' | 'neutral';
@@ -70,17 +87,18 @@ export const tones: Record<
 
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 };
 
-export const radius = { sm: 8, md: 12, lg: 16, pill: 999 };
+export const radius = { sm: 10, md: 14, lg: 20, pill: 999 };
 
 export const paperTheme: MD3Theme = {
   ...MD3LightTheme,
+  fonts: configureFonts({ config: { fontFamily } }),
   colors: {
     ...MD3LightTheme.colors,
     primary: colors.primary,
     onPrimary: colors.onPrimary,
     primaryContainer: colors.primaryContainer,
     onPrimaryContainer: colors.onPrimaryContainer,
-    secondary: '#475A8A',
+    secondary: '#5B5891',
     onSecondary: '#FFFFFF',
     secondaryContainer: colors.primaryContainer,
     onSecondaryContainer: colors.onPrimaryContainer,
@@ -98,7 +116,7 @@ export const paperTheme: MD3Theme = {
     onSurface: colors.text,
     surfaceVariant: colors.surfaceMuted,
     onSurfaceVariant: colors.textSecondary,
-    outline: '#A9B4C4',
+    outline: colors.outline,
     outlineVariant: colors.border,
     elevation: {
       level0: 'transparent',

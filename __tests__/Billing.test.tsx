@@ -1,9 +1,10 @@
 import React from 'react';
-import { NativeModules, Vibration } from 'react-native';
+import { Alert, NativeModules, Vibration } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Toast from 'react-native-toast-message';
 import { AuthProvider } from '../src/context/AuthContext';
+import { BillSuccessScreen } from '../src/screens/BillSuccessScreen';
 import { CreateBillScreen } from '../src/screens/CreateBillScreen';
 import { saveAuthSession } from '../src/storage/authStorage';
 import {
@@ -132,7 +133,9 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
         if (
           method === 'GET' &&
           url ===
-            `${API_BASE_URL}/products/variants/by-barcode?store_id=${encodeURIComponent(STATIC_STORE_ID)}&barcode=1234567890123`
+            `${API_BASE_URL}/products/variants/by-barcode?store_id=${encodeURIComponent(
+              STATIC_STORE_ID,
+            )}&barcode=1234567890123`
         ) {
           return {
             ok: true,
@@ -149,7 +152,9 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
 
         if (
           method === 'GET' &&
-          url.startsWith(`${API_BASE_URL}/customers?store_id=${STATIC_STORE_ID}&phone=`)
+          url.startsWith(
+            `${API_BASE_URL}/customers?store_id=${STATIC_STORE_ID}&phone=`,
+          )
         ) {
           const phoneQuery = decodeURIComponent(url.split('&phone=')[1] ?? '');
           const matches = customersDb.filter(c => c.phone.includes(phoneQuery));
@@ -190,7 +195,8 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
               bill_no: 101,
               customer_id: body.customer_id ?? null,
               staff_id: body.staff_id,
-              subtotal: totalPaid + (body.discount ?? 0) + (body.points_to_redeem ?? 0),
+              subtotal:
+                totalPaid + (body.discount ?? 0) + (body.points_to_redeem ?? 0),
               discount: body.discount ?? 0,
               tax: 0,
               total: totalPaid,
@@ -275,6 +281,13 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
           .children,
       ).toBe(2);
 
+      // Open the customer sheet
+      await ReactTestRenderer.act(async () => {
+        await tree.root
+          .findByProps({ testID: 'bill-customer-button' })
+          .props.onPress();
+      });
+
       // Lookup existing customer -> shows Ramesh Kumar
       await ReactTestRenderer.act(async () => {
         tree.root
@@ -292,6 +305,12 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
           .children,
       ).toBe('Ramesh Kumar');
 
+      await ReactTestRenderer.act(async () => {
+        await tree.root
+          .findByProps({ testID: 'bill-charge-button' })
+          .props.onPress();
+      });
+
       // Redeem 4 points -> total 396
       await ReactTestRenderer.act(async () => {
         tree.root
@@ -306,9 +325,10 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
       });
 
       expect(navigation.replace).toHaveBeenCalledWith(
-        'BillDetails',
+        'BillSuccess',
         expect.objectContaining({
-          saleId: 'sale-created-1',
+          sale: expect.objectContaining({ id: 'sale-created-1' }),
+          changeDue: 0,
           customer: existingCustomer,
           variantLabels: {
             [VARIANT_ID]: {
@@ -368,6 +388,12 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
           .props.onPress();
       });
 
+      await ReactTestRenderer.act(async () => {
+        await tree.root
+          .findByProps({ testID: 'bill-customer-button' })
+          .props.onPress();
+      });
+
       // Lookup unknown phone -> prompts for new customer name
       await ReactTestRenderer.act(async () => {
         tree.root
@@ -400,6 +426,12 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
           .children,
       ).toBe('Anita Sharma');
 
+      await ReactTestRenderer.act(async () => {
+        await tree.root
+          .findByProps({ testID: 'bill-charge-button' })
+          .props.onPress();
+      });
+
       // Switch payment to UPI and checkout
       await ReactTestRenderer.act(async () => {
         tree.root.findByProps({ testID: 'payment-method-upi' }).props.onPress();
@@ -413,8 +445,7 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
       const fetchMock = (globalThis as unknown as { fetch: jest.Mock }).fetch;
       const createCustCall = fetchMock.mock.calls.find(
         call =>
-          call[0] === `${API_BASE_URL}/customers` &&
-          call[1]?.method === 'POST',
+          call[0] === `${API_BASE_URL}/customers` && call[1]?.method === 'POST',
       );
       expect(createCustCall).toBeTruthy();
       expect(JSON.parse(createCustCall?.[1].body)).toEqual({
@@ -442,7 +473,7 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
     }
   }, 15000);
 
-  test('opens 1/3 screen camera scanner on button press, scans barcode, triggers beep/vibrate/toast, and handles unknown barcode', async () => {
+  test('starts with the camera open, scans barcode, triggers beep/vibrate/toast, and handles unknown barcode', async () => {
     const playBeepSpy = jest.fn();
     NativeModules.ScanFeedback = { playBeep: playBeepSpy };
     const vibrateSpy = jest
@@ -460,18 +491,6 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
             <CreateBillScreen navigation={navigation} route={route} />
           </AuthProvider>,
         );
-      });
-
-      // Initially camera scanner is closed
-      expect(
-        tree.root.findAllByProps({ testID: 'bill-camera-scanner-container' }),
-      ).toHaveLength(0);
-
-      // Tap "Scan with Camera"
-      await ReactTestRenderer.act(async () => {
-        await tree.root
-          .findByProps({ testID: 'bill-scan-camera-button' })
-          .props.onPress();
       });
 
       const container = tree.root.findByProps({
@@ -574,10 +593,219 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
       expect(
         tree.root.findAllByProps({ testID: 'bill-camera-scanner-container' }),
       ).toHaveLength(0);
+
+      // Reopen it from the search bar
+      await ReactTestRenderer.act(async () => {
+        await tree.root
+          .findByProps({ testID: 'bill-scan-camera-button' })
+          .props.onPress();
+      });
+      expect(
+        tree.root.findByProps({ testID: 'bill-camera-scanner-container' }),
+      ).toBeTruthy();
     } finally {
       await ReactTestRenderer.act(async () => {
         tree?.unmount();
       });
     }
   }, 15000);
+
+  async function renderWithSearchedItem(
+    nav: ReturnType<typeof createMockNav>,
+  ): Promise<ReactTestRenderer.ReactTestRenderer> {
+    let tree!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      tree = ReactTestRenderer.create(
+        <AuthProvider>
+          <CreateBillScreen navigation={nav.navigation} route={nav.route} />
+        </AuthProvider>,
+      );
+    });
+    await ReactTestRenderer.act(async () => {
+      tree.root
+        .findByProps({ testID: 'bill-barcode-input' })
+        .props.onChangeText('crew black');
+    });
+    await ReactTestRenderer.act(async () => {
+      tree.root
+        .findByProps({ testID: `bill-search-result-${VARIANT_ID}` })
+        .props.onPress();
+    });
+    return tree;
+  }
+
+  function findSaleBody(): CreateSaleRequest {
+    const fetchMock = (globalThis as unknown as { fetch: jest.Mock }).fetch;
+    const call = fetchMock.mock.calls.find(
+      ([url, init]) =>
+        url === `${API_BASE_URL}/sales` && init?.method === 'POST',
+    );
+    return JSON.parse(call?.[1].body) as CreateSaleRequest;
+  }
+
+  test('adds an item by name search and works out cash change', async () => {
+    const nav = createMockNav();
+    const tree = await renderWithSearchedItem(nav);
+    const find = (testID: string) => tree.root.findByProps({ testID });
+
+    try {
+      expect(find(`cart-qty-${VARIANT_ID}`).props.children).toBe(1);
+      expect(find('bill-barcode-input').props.value).toBe('');
+
+      await ReactTestRenderer.act(async () => {
+        find('bill-charge-button').props.onPress();
+      });
+
+      // Less than the total cannot be confirmed
+      await ReactTestRenderer.act(async () => {
+        find('cash-received-input').props.onChangeText('150');
+      });
+      expect(find('cash-short').props.children).toBe('₹50 short');
+      expect(find('bill-checkout-button').props.disabled).toBe(true);
+
+      await ReactTestRenderer.act(async () => {
+        find('cash-quick-500').props.onPress();
+      });
+      expect(find('cash-change').props.children).toBe('Give ₹300 change');
+
+      await ReactTestRenderer.act(async () => {
+        await find('bill-checkout-button').props.onPress();
+      });
+      expect(findSaleBody().payments).toEqual([
+        { method: 'cash', amount: 200 },
+      ]);
+      expect(nav.navigation.replace).toHaveBeenCalledWith(
+        'BillSuccess',
+        expect.objectContaining({ changeDue: 300 }),
+      );
+    } finally {
+      await ReactTestRenderer.act(async () => {
+        tree.unmount();
+      });
+    }
+  }, 15000);
+
+  test('shows a UPI QR for the exact amount and drops a stale reference', async () => {
+    await saveAuthSession({
+      storeName: 'Urban Threads POS',
+      storeId: STATIC_STORE_ID,
+      phoneNumber: '9876543210',
+      accessToken: 'dummy-token',
+      validPlan: 'PRO',
+      validUpto: '2027-12-13',
+      store: {
+        id: STATIC_STORE_ID,
+        name: 'Urban Threads',
+        subdomain: null,
+        phone: '9876543210',
+        address: null,
+        gstin: null,
+        upi_id: 'urban@upi',
+        points_per_100: 1,
+        rupees_per_point: 1,
+        next_bill_no: 1,
+        created_at: '2026-12-01T00:00:00.000Z',
+      },
+    });
+    const tree = await renderWithSearchedItem(createMockNav());
+    const find = (testID: string) => tree.root.findByProps({ testID });
+
+    try {
+      await ReactTestRenderer.act(async () => {
+        find('bill-charge-button').props.onPress();
+      });
+      await ReactTestRenderer.act(async () => {
+        find('payment-method-upi').props.onPress();
+      });
+      await ReactTestRenderer.act(async () => {
+        find('bill-discount-input').props.onChangeText('20.5');
+      });
+      expect(find('qr-code').props.value).toBe(
+        'upi://pay?pa=urban@upi&pn=Urban%20Threads&am=179.50&cu=INR',
+      );
+
+      await ReactTestRenderer.act(async () => {
+        find('payment-reference-input').props.onChangeText('UPI-REF');
+      });
+      await ReactTestRenderer.act(async () => {
+        find('payment-method-cash').props.onPress();
+      });
+      await ReactTestRenderer.act(async () => {
+        await find('bill-checkout-button').props.onPress();
+      });
+      expect(findSaleBody().payments).toEqual([
+        { method: 'cash', amount: 179.5 },
+      ]);
+    } finally {
+      await ReactTestRenderer.act(async () => {
+        tree.unmount();
+      });
+    }
+  }, 15000);
+
+  test('asks before discarding a bill that has items', async () => {
+    const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const nav = createMockNav();
+    const tree = await renderWithSearchedItem(nav);
+
+    try {
+      const listeners = (nav.navigation.addListener as jest.Mock).mock.calls;
+      const beforeRemove = listeners[listeners.length - 1][1];
+      const event = { preventDefault: jest.fn(), data: { action: 'GO_BACK' } };
+      beforeRemove(event);
+      expect(event.preventDefault).toHaveBeenCalled();
+
+      const buttons = alertSpy.mock.calls[0][2] ?? [];
+      buttons[1].onPress?.();
+      expect(nav.navigation.dispatch).toHaveBeenCalledWith('GO_BACK');
+    } finally {
+      await ReactTestRenderer.act(async () => {
+        tree.unmount();
+      });
+    }
+  }, 15000);
+
+  test('success screen shows the total and change, then starts the next bill', async () => {
+    const replace = jest.fn();
+    let tree!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      tree = ReactTestRenderer.create(
+        <AuthProvider>
+          <BillSuccessScreen
+            navigation={
+              {
+                replace,
+                popToTop: jest.fn(),
+              } as unknown as React.ComponentProps<
+                typeof BillSuccessScreen
+              >['navigation']
+            }
+            route={
+              {
+                key: 'BillSuccess-test',
+                name: 'BillSuccess',
+                params: {
+                  sale: { id: 'sale-1', bill_no: 7, total: '125000.00' },
+                  customer: null,
+                  variantLabels: {},
+                  changeDue: 40,
+                },
+              } as unknown as React.ComponentProps<
+                typeof BillSuccessScreen
+              >['route']
+            }
+          />
+        </AuthProvider>,
+      );
+    });
+    const find = (testID: string) => tree.root.findByProps({ testID });
+
+    expect(find('bill-success-total').props.children).toBe('₹1,25,000');
+    expect(find('bill-success-change').props.children).toBe('Give ₹40 change');
+    find('bill-success-next').props.onPress();
+    expect(replace).toHaveBeenCalledWith('CreateBill');
+    await ReactTestRenderer.act(async () => {
+      tree.unmount();
+    });
+  });
 });

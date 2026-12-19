@@ -1,13 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { StyleSheet, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import {
-  Button,
-  Divider,
-  Icon,
-  Text,
-  TouchableRipple,
-} from 'react-native-paper';
+import { Button, Divider, Text } from 'react-native-paper';
+import { VariantLine } from '../components/billing/VariantLine';
 import {
   AppModal,
   FormField,
@@ -16,18 +17,19 @@ import {
   OptionRow,
   QtyStepper,
   Section,
+  SelectChip,
   StateView,
   StatTile,
 } from '../components/ui';
 import { STATIC_STAFF_ID, STATIC_STORE_ID } from '../config/api';
 import { useAuth } from '../context/AuthContext';
+import { useVariantLabels } from '../hooks/useVariantLabels';
 import { RootStackParamList } from '../navigation/types';
 import { fetchCustomerById } from '../services/customerService';
 import { createReturn, fetchReturns } from '../services/returnsService';
 import { fetchSaleById } from '../services/salesService';
-import { colors } from '../theme';
 import { layout } from '../theme/layout';
-import { haptics, notifyError, notifySuccess } from '../utils/feedback';
+import { notifyError, notifySuccess } from '../utils/feedback';
 import { formatMoney } from '../utils/format';
 import {
   CustomerRecord,
@@ -86,7 +88,6 @@ export function ReturnItemsScreen({ navigation, route }: Props) {
     null,
   );
   const [customReason, setCustomReason] = useState('');
-  const [reasonModalVisible, setReasonModalVisible] = useState(false);
 
   const [refundMethod, setRefundMethod] = useState<ReturnRefundMethod>(
     initialCustomer || initialSale?.customer_id ? 'points' : 'cash',
@@ -148,6 +149,11 @@ export function ReturnItemsScreen({ navigation, route }: Props) {
     }
     loadReturnContext();
   }, [isRestoring, loadReturnContext]);
+
+  const labels = useVariantLabels(
+    (sale?.items ?? []).map(item => item.variant_id),
+    variantLabels,
+  );
 
   const returnedQtyBySaleItemId = useMemo(() => {
     const map = new Map<string, number>();
@@ -323,7 +329,10 @@ export function ReturnItemsScreen({ navigation, route }: Props) {
         let latestCustomer = customer;
         if (sale.customer_id) {
           latestCustomer =
-            (await fetchCustomerById(sale.customer_id, accessToken)) ??
+            // The return is already saved: failing here would invite a second one
+            (await fetchCustomerById(sale.customer_id, accessToken).catch(
+              () => null,
+            )) ??
             (customer
               ? {
                   ...customer,
@@ -406,11 +415,12 @@ export function ReturnItemsScreen({ navigation, route }: Props) {
               mode="contained"
               compact
               style={layout.flex}
+              contentStyle={styles.button}
               loading={isSubmitting}
               disabled={isSubmitDisabled}
               onPress={() => openRefundPrompt(false)}
             >
-              Process Return
+              Return
             </Button>
             <Button
               testID="submit-return-and-exchange-button"
@@ -418,6 +428,7 @@ export function ReturnItemsScreen({ navigation, route }: Props) {
               icon="swap-horizontal"
               compact
               style={layout.flex}
+              contentStyle={styles.button}
               disabled={isSubmitDisabled}
               onPress={() => openRefundPrompt(true)}
             >
@@ -428,55 +439,12 @@ export function ReturnItemsScreen({ navigation, route }: Props) {
       }
       modals={
         <>
-          {/* Reason Dropdown Modal */}
-          <AppModal
-            visible={reasonModalVisible}
-            onClose={() => setReasonModalVisible(false)}
-            title="Select Return Reason"
-            testID="return-reason-modal"
-            closeTestID="return-reason-close"
-            dismissable
-            footer={
-              selectedReasonKey ? (
-                <Button
-                  testID="return-reason-clear"
-                  onPress={() => {
-                    setSelectedReasonKey(null);
-                    setCustomReason('');
-                    setReasonModalVisible(false);
-                  }}
-                >
-                  Clear reason
-                </Button>
-              ) : null
-            }
-          >
-            <FlatList
-              data={RETURN_REASON_OPTIONS}
-              keyExtractor={item => item.key}
-              contentContainerStyle={layout.stack}
-              renderItem={({ item }) => (
-                <OptionRow
-                  testID={`return-reason-option-${item.key}`}
-                  title={item.label}
-                  selected={selectedReasonKey === item.key}
-                  onPress={() => {
-                    setSelectedReasonKey(item.key);
-                    if (item.key !== 'other') {
-                      setCustomReason('');
-                    }
-                    setReasonModalVisible(false);
-                  }}
-                />
-              )}
-            />
-          </AppModal>
-
           {/* Refund Type Confirmation Modal */}
           <AppModal
             visible={refundModalVisible}
             onClose={() => setRefundModalVisible(false)}
-            title="Select Refund Type"
+            variant="sheet"
+            title="How to refund?"
             subtitle={
               pendingExchange
                 ? 'Choose how to credit this return before creating the exchange bill.'
@@ -522,7 +490,9 @@ export function ReturnItemsScreen({ navigation, route }: Props) {
               testID="return-method-cash"
               icon="cash-refund"
               title="Cash Refund"
-              description={`Pay ${formatMoney(totalRefund)} in cash to customer`}
+              description={`Pay ${formatMoney(
+                totalRefund,
+              )} in cash to customer`}
               selected={refundMethod === 'cash'}
               onPress={() => setRefundMethod('cash')}
             />
@@ -532,7 +502,9 @@ export function ReturnItemsScreen({ navigation, route }: Props) {
               title="Loyalty Points (1 pt = ₹1)"
               description={
                 canRefundAsPoints
-                  ? `Credit ${Math.floor(totalRefund)} pts to ${customer?.name || 'customer'}`
+                  ? `Credit ${Math.floor(totalRefund)} pts to ${
+                      customer?.name || 'customer'
+                    }`
                   : 'Requires a customer linked to this bill'
               }
               selected={refundMethod === 'points'}
@@ -560,13 +532,15 @@ export function ReturnItemsScreen({ navigation, route }: Props) {
           </Text>
           <Text variant="bodyMedium" style={layout.secondary}>
             {customer
-              ? `${customer.name || 'Customer'} (${customer.phone}) • Current Points: ${customer.points_balance}`
+              ? `${customer.name || 'Customer'} (${
+                  customer.phone
+                }) • Current Points: ${customer.points_balance}`
               : 'Walk-in Customer'}
           </Text>
         </View>
       </Section>
 
-      <Section title="Select Items to Return" icon="tshirt-crew-outline">
+      <Section title="What is coming back?" icon="tshirt-crew-outline">
         {items.length === 0 ? (
           <Text variant="bodyMedium" style={layout.muted}>
             No items found on this bill.
@@ -580,10 +554,7 @@ export function ReturnItemsScreen({ navigation, route }: Props) {
                 ? roundTwoDecimals(Number(item.line_total) / item.qty)
                 : Number(item.unit_price);
             const draft = drafts[item.id] ?? { qty: 0, refundText: '0' };
-            const info = variantLabels?.[item.variant_id];
-            const label = info
-              ? `${info.productName} (${info.colour} / ${info.size})`
-              : `Variant ${item.variant_id.slice(0, 8)}`;
+            const info = labels[item.variant_id];
 
             return (
               <View
@@ -595,13 +566,17 @@ export function ReturnItemsScreen({ navigation, route }: Props) {
                 <View style={layout.row}>
                   <View style={layout.flex}>
                     <Text variant="titleSmall" style={layout.bold}>
-                      {label}
+                      {info ? info.productName : `Item ${index + 1}`}
                     </Text>
+                    {info ? (
+                      <VariantLine colour={info.colour} size={info.size} />
+                    ) : null}
                     <Text variant="bodySmall" style={layout.muted}>
-                      Sold: {item.qty} • Returned: {returnedAlready}
-                    </Text>
-                    <Text variant="bodySmall" style={layout.secondary}>
-                      Returnable: {remainingQty} ({formatMoney(unitRefund)}/pc)
+                      {remainingQty > 0
+                        ? `${remainingQty} of ${
+                            item.qty
+                          } can be returned · ${formatMoney(unitRefund)} each`
+                        : 'Already returned'}
                     </Text>
                   </View>
                   <QtyStepper
@@ -649,30 +624,24 @@ export function ReturnItemsScreen({ navigation, route }: Props) {
         )}
       </Section>
 
-      <Section title="Return Reason" icon="comment-question-outline">
-        <TouchableRipple
-          testID="return-reason-selector"
-          borderless
-          disabled={isSubmitting}
-          accessibilityRole="button"
-          style={styles.selector}
-          onPress={() => {
-            haptics.tap();
-            setReasonModalVisible(true);
-          }}
-        >
-          <View style={layout.rowBetween}>
-            <Text
-              variant="bodyLarge"
-              style={selectedReasonOption ? null : layout.muted}
+      <Section title="Why? (optional)" icon="comment-question-outline">
+        <View style={layout.wrap}>
+          {RETURN_REASON_OPTIONS.map(option => (
+            <SelectChip
+              key={option.key}
+              testID={`return-reason-option-${option.key}`}
+              selected={selectedReasonKey === option.key}
+              disabled={isSubmitting}
+              onPress={() =>
+                setSelectedReasonKey(prev =>
+                  prev === option.key ? null : option.key,
+                )
+              }
             >
-              {selectedReasonOption
-                ? selectedReasonOption.label
-                : 'Select return reason'}
-            </Text>
-            <Icon source="menu-down" size={24} color={colors.textSecondary} />
-          </View>
-        </TouchableRipple>
+              {option.label}
+            </SelectChip>
+          ))}
+        </View>
 
         {selectedReasonKey === 'other' ? (
           <FormField
@@ -692,11 +661,5 @@ export function ReturnItemsScreen({ navigation, route }: Props) {
 const styles = StyleSheet.create({
   footer: { flex: 1, gap: 10 },
   item: { gap: 10 },
-  selector: {
-    borderWidth: 1,
-    borderColor: '#A9B4C4',
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
+  button: { minHeight: 50 },
 });

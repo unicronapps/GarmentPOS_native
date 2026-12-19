@@ -3,29 +3,22 @@ import {
   resolveApiStoreId,
   STATIC_STAFF_ID,
 } from '../config/api';
-import {
-  BillCartItem,
-  CreateSaleRequest,
-  SaleRecord,
-} from '../types/billing';
+import { BillCartItem, CreateSaleRequest, SaleRecord } from '../types/billing';
 import { buildApiHeaders, extractApiErrorMessage } from './apiHelpers';
-import { fetchProduct, fetchProducts } from './productService';
+import { VariantLabelInfo } from '../utils/whatsappBill';
+import {
+  clearStoreDetailsCache,
+  fetchStoreProductDetails,
+} from './productService';
 
 export async function loadStoreBarcodeIndex(
   storeId?: string | null,
   accessToken?: string | null,
 ): Promise<Map<string, Omit<BillCartItem, 'qty'>>> {
-  const apiStoreId = resolveApiStoreId(storeId);
-  const summaries = await fetchProducts(apiStoreId, accessToken);
-  const details = await Promise.all(
-    summaries.map(summary => fetchProduct(summary.id, apiStoreId, accessToken)),
-  );
+  const details = await fetchStoreProductDetails(storeId, accessToken, true);
 
   const index = new Map<string, Omit<BillCartItem, 'qty'>>();
   for (const detail of details) {
-    if (!detail) {
-      continue;
-    }
     for (const variant of detail.variants) {
       if (!variant.is_active) {
         continue;
@@ -45,6 +38,24 @@ export async function loadStoreBarcodeIndex(
   }
 
   return index;
+}
+
+/** Product names by variant id, for records that only store the id. */
+export async function loadVariantLabels(
+  storeId?: string | null,
+  accessToken?: string | null,
+): Promise<Record<string, VariantLabelInfo>> {
+  const labels: Record<string, VariantLabelInfo> = {};
+  for (const detail of await fetchStoreProductDetails(storeId, accessToken)) {
+    for (const variant of detail.variants) {
+      labels[variant.id] = {
+        productName: detail.product.name,
+        colour: variant.colour,
+        size: variant.size,
+      };
+    }
+  }
+  return labels;
 }
 
 export async function createSale(
@@ -76,6 +87,7 @@ export async function createSale(
     throw new Error(await extractApiErrorMessage(response));
   }
 
+  clearStoreDetailsCache();
   return (await response.json()) as SaleRecord;
 }
 

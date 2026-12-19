@@ -34,6 +34,16 @@ jest.mock('@react-native-vector-icons/material-design-icons', () => {
   };
 });
 
+jest.mock('react-native-qrcode-svg', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  return {
+    __esModule: true,
+    default: props =>
+      React.createElement(View, { testID: 'qr-code', ...props }),
+  };
+});
+
 jest.mock('react-native-toast-message', () => {
   const React = require('react');
   const { View } = require('react-native');

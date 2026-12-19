@@ -1,24 +1,33 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, View } from 'react-native';
+import { SectionList, View } from 'react-native';
 import { CompositeScreenProps } from '@react-navigation/native';
 import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Text } from 'react-native-paper';
-import { Pill, RowCard, SearchField, StateView } from '../components/ui';
+import {
+  DateRangeChips,
+  DayHeader,
+  Pill,
+  RowCard,
+  SearchField,
+  StatTile,
+  StateView,
+} from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { MainTabParamList, RootStackParamList } from '../navigation/types';
 import { fetchReturns } from '../services/returnsService';
 import { fetchSales } from '../services/salesService';
 import { layout } from '../theme/layout';
 import { ReturnRecord, SaleRecord } from '../types/billing';
-import { formatDate, formatMoney } from '../utils/format';
+import { DateRange, formatTime, groupByDay, isInRange } from '../utils/dates';
+import { formatMoney } from '../utils/format';
 import {
   resolveReturnAmount,
   resolveReturnMethod,
 } from '../utils/returnDisplay';
 
 type Props = CompositeScreenProps<
-  BottomTabScreenProps<MainTabParamList, 'Returns'>,
+  BottomTabScreenProps<MainTabParamList, 'Bills'>,
   NativeStackScreenProps<RootStackParamList>
 >;
 
@@ -28,6 +37,7 @@ export function ReturnsScreen({ navigation }: Props) {
   const [returnsList, setReturnsList] = useState<ReturnRecord[]>([]);
   const [salesById, setSalesById] = useState<Record<string, SaleRecord>>({});
   const [searchText, setSearchText] = useState('');
+  const [range, setRange] = useState<DateRange>('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,9 +60,7 @@ export function ReturnsScreen({ navigation }: Props) {
       setSalesById(saleMap);
       setReturnsList(returnsData);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Unable to load returns.',
-      );
+      setError(err instanceof Error ? err.message : 'Unable to load returns.');
     } finally {
       setLoading(false);
     }
@@ -76,10 +84,13 @@ export function ReturnsScreen({ navigation }: Props) {
 
   const filteredReturns = useMemo(() => {
     const q = searchText.trim().toLowerCase();
-    if (!q) {
-      return returnsList;
-    }
     return returnsList.filter(ret => {
+      if (!isInRange(ret.created_at, range)) {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
       const sale = salesById[ret.sale_id];
       const method = resolveReturnMethod(ret);
       return (
@@ -89,38 +100,51 @@ export function ReturnsScreen({ navigation }: Props) {
         ret.id.toLowerCase().includes(q)
       );
     });
-  }, [returnsList, searchText, salesById]);
+  }, [returnsList, searchText, range, salesById]);
 
-  const totalRefunded = useMemo(
-    () =>
-      filteredReturns.reduce((sum, ret) => sum + resolveReturnAmount(ret), 0),
+  const sections = useMemo(
+    () => groupByDay(filteredReturns),
     [filteredReturns],
   );
+
+  const totals = useMemo(() => {
+    const sum = { cash: 0, points: 0 };
+    for (const ret of filteredReturns) {
+      sum[resolveReturnMethod(ret)] += resolveReturnAmount(ret);
+    }
+    return sum;
+  }, [filteredReturns]);
 
   return (
     <View style={layout.screen}>
       <View style={layout.header}>
-        <View>
-          <Text
-            variant="titleLarge"
-            style={layout.bold}
-            testID="returns-screen-title"
-          >
-            All Returns
-          </Text>
-          <Text variant="bodyMedium" style={layout.secondary}>
-            {filteredReturns.length} return(s) • Total{' '}
-            <Text style={layout.amount} testID="returns-total-amount">
-              {formatMoney(totalRefunded)}
-            </Text>
-          </Text>
-        </View>
         <SearchField
           testID="returns-search-input"
           value={searchText}
           onChangeText={setSearchText}
-          placeholder="Search bill #, reason, cash or points"
+          placeholder="Bill number or reason"
         />
+        <DateRangeChips
+          testIDPrefix="returns"
+          value={range}
+          onChange={setRange}
+        />
+        <View style={layout.row}>
+          <StatTile
+            label="Cash refunded"
+            tone="warning"
+            valueTestID="returns-total-cash"
+          >
+            {formatMoney(totals.cash)}
+          </StatTile>
+          <StatTile
+            label="Points given"
+            tone="success"
+            valueTestID="returns-total-points"
+          >
+            {`${totals.points} pts`}
+          </StatTile>
+        </View>
       </View>
 
       {loading && returnsList.length === 0 ? (
@@ -139,8 +163,12 @@ export function ReturnsScreen({ navigation }: Props) {
           onRetry={loadReturns}
         />
       ) : (
-        <FlatList
-          data={filteredReturns}
+        <SectionList
+          sections={sections}
+          stickySectionHeadersEnabled={false}
+          renderSectionHeader={({ section }) => (
+            <DayHeader title={section.title} />
+          )}
           keyExtractor={item => item.id}
           contentContainerStyle={layout.listContent}
           keyboardShouldPersistTaps="handled"
@@ -150,7 +178,11 @@ export function ReturnsScreen({ navigation }: Props) {
             <StateView
               testID="returns-empty"
               icon="swap-horizontal"
-              message="No returns recorded yet."
+              message={
+                returnsList.length > 0
+                  ? 'No returns match. Try another search or date.'
+                  : 'No returns yet. Open a bill to return or exchange items.'
+              }
             />
           }
           renderItem={({ item }) => {
@@ -187,15 +219,13 @@ export function ReturnsScreen({ navigation }: Props) {
                   {billLabel}
                 </Text>
                 <Text
-                  variant="bodyMedium"
-                  style={layout.secondary}
+                  variant="bodySmall"
+                  style={layout.muted}
                   numberOfLines={1}
                 >
-                  {isPoints ? 'Loyalty Points' : 'Cash Refund'}
-                  {item.reason ? ` • ${item.reason}` : ''}
-                </Text>
-                <Text variant="bodySmall" style={layout.muted}>
-                  {formatDate(item.created_at)}
+                  {[formatTime(item.created_at), item.reason]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </Text>
               </RowCard>
             );

@@ -1,7 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { SectionList, StyleSheet, View } from 'react-native';
 import { FAB, Text } from 'react-native-paper';
-import { RowCard, SearchField, StateView } from '../components/ui';
+import {
+  DateRangeChips,
+  DayHeader,
+  RowCard,
+  SearchField,
+  StateView,
+} from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { RootStackParamList } from '../navigation/types';
 import { fetchCustomers } from '../services/customerService';
@@ -9,7 +15,8 @@ import { fetchSales } from '../services/salesService';
 import { colors } from '../theme';
 import { layout } from '../theme/layout';
 import { CustomerRecord, SaleRecord } from '../types/billing';
-import { formatDate, formatMoney } from '../utils/format';
+import { DateRange, formatTime, groupByDay, isInRange } from '../utils/dates';
+import { formatMoney } from '../utils/format';
 
 interface BillsScreenProps {
   navigation: {
@@ -22,6 +29,7 @@ interface BillsScreenProps {
     ) => void;
   };
   route: {
+    name?: string;
     params?: {
       customerId?: string;
       customerName?: string;
@@ -29,7 +37,13 @@ interface BillsScreenProps {
   };
 }
 
+function sumTotals(sales: SaleRecord[]): number {
+  return sales.reduce((sum, sale) => sum + Number(sale.total ?? 0), 0);
+}
+
 export function BillsScreen({ navigation, route }: BillsScreenProps) {
+  // The tab bar already has New Bill; only the customer's bill list needs it
+  const showNewBillButton = route.name !== 'Bills';
   const { tenant, accessToken, isRestoring } = useAuth();
   const customerId = route.params?.customerId;
   const customerName = route.params?.customerName;
@@ -39,6 +53,7 @@ export function BillsScreen({ navigation, route }: BillsScreenProps) {
     Record<string, CustomerRecord>
   >({});
   const [searchText, setSearchText] = useState('');
+  const [range, setRange] = useState<DateRange>('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -85,10 +100,13 @@ export function BillsScreen({ navigation, route }: BillsScreenProps) {
 
   const filteredSales = useMemo(() => {
     const q = searchText.trim().toLowerCase();
-    if (!q) {
-      return sales;
-    }
     return sales.filter(sale => {
+      if (!isInRange(sale.created_at, range)) {
+        return false;
+      }
+      if (!q) {
+        return true;
+      }
       const cust = sale.customer_id
         ? customersById[sale.customer_id]
         : undefined;
@@ -98,13 +116,9 @@ export function BillsScreen({ navigation, route }: BillsScreenProps) {
         (cust?.phone ?? '').toLowerCase().includes(q)
       );
     });
-  }, [sales, searchText, customersById]);
+  }, [sales, searchText, range, customersById]);
 
-  const totalRevenue = useMemo(
-    () =>
-      filteredSales.reduce((sum, sale) => sum + Number(sale.total ?? 0), 0),
-    [filteredSales],
-  );
+  const sections = useMemo(() => groupByDay(filteredSales), [filteredSales]);
 
   const handleOpenSale = (sale: SaleRecord) => {
     const customer = sale.customer_id
@@ -120,27 +134,41 @@ export function BillsScreen({ navigation, route }: BillsScreenProps) {
   return (
     <View style={layout.screen}>
       <View style={layout.header}>
-        <View>
-          <Text
-            variant="titleLarge"
-            style={layout.bold}
-            testID="bills-screen-title"
-          >
-            {customerName ? `Bills: ${customerName}` : 'All Bills'}
-          </Text>
-          <Text variant="bodyMedium" style={layout.secondary}>
-            {filteredSales.length} bill(s) • Total{' '}
-            <Text style={layout.amount} testID="bills-total-amount">
-              {formatMoney(totalRevenue)}
-            </Text>
-          </Text>
-        </View>
         <SearchField
           testID="bills-search-input"
           value={searchText}
           onChangeText={setSearchText}
-          placeholder="Search bill #, name or phone"
+          placeholder="Bill number, name or phone"
         />
+        <DateRangeChips
+          testIDPrefix="bills"
+          value={range}
+          onChange={setRange}
+        />
+        <View>
+          {customerName ? (
+            <Text
+              variant="titleMedium"
+              style={layout.bold}
+              testID="bills-screen-title"
+            >
+              {customerName}
+            </Text>
+          ) : null}
+          <View style={layout.rowBetween}>
+            <Text
+              variant="headlineSmall"
+              style={styles.total}
+              testID="bills-total-amount"
+            >
+              {formatMoney(sumTotals(filteredSales))}
+            </Text>
+            <Text variant="titleSmall" style={layout.secondary}>
+              {filteredSales.length}{' '}
+              {filteredSales.length === 1 ? 'bill' : 'bills'}
+            </Text>
+          </View>
+        </View>
       </View>
 
       {loading && sales.length === 0 ? (
@@ -155,10 +183,20 @@ export function BillsScreen({ navigation, route }: BillsScreenProps) {
           onRetry={loadBills}
         />
       ) : (
-        <FlatList
-          data={filteredSales}
+        <SectionList
+          sections={sections}
+          stickySectionHeadersEnabled={false}
+          renderSectionHeader={({ section }) => (
+            <DayHeader
+              title={section.title}
+              total={formatMoney(sumTotals(section.data))}
+            />
+          )}
           keyExtractor={item => item.id}
-          contentContainerStyle={[layout.listContent, styles.listWithFab]}
+          contentContainerStyle={[
+            layout.listContent,
+            showNewBillButton && styles.listWithFab,
+          ]}
           keyboardShouldPersistTaps="handled"
           refreshing={loading}
           onRefresh={loadBills}
@@ -166,7 +204,11 @@ export function BillsScreen({ navigation, route }: BillsScreenProps) {
             <StateView
               testID="bills-empty"
               icon="receipt-text-outline"
-              message="No bills found yet."
+              message={
+                sales.length > 0
+                  ? 'No bills match. Try another search or date.'
+                  : 'No bills yet. Tap New Bill to make the first one.'
+              }
             />
           }
           renderItem={({ item }) => {
@@ -174,61 +216,71 @@ export function BillsScreen({ navigation, route }: BillsScreenProps) {
               ? customersById[item.customer_id]
               : undefined;
             const customerLabel = customer
-              ? `${customer.name || 'Customer'} (${customer.phone})`
+              ? customer.name || customer.phone
               : item.customer_id
-                ? 'Customer'
-                : 'Walk-in Customer';
+              ? 'Customer'
+              : 'Walk-in customer';
+            const discount = Number(item.discount ?? 0);
 
             return (
               <RowCard
                 testID={`bill-row-${item.id}`}
-                icon="receipt-text-outline"
                 onPress={() => handleOpenSale(item)}
+                right={
+                  <View style={styles.amounts}>
+                    <Text variant="titleMedium" style={styles.total}>
+                      {formatMoney(item.total)}
+                    </Text>
+                    {discount > 0 ? (
+                      <Text variant="bodySmall" style={layout.muted}>
+                        {formatMoney(discount)} off
+                      </Text>
+                    ) : null}
+                  </View>
+                }
               >
-                <View style={layout.rowBetween}>
-                  <Text variant="titleSmall" style={layout.bold}>
-                    Bill #{item.bill_no}
-                  </Text>
-                  <Text variant="titleMedium" style={styles.total}>
-                    {formatMoney(item.total)}
-                  </Text>
-                </View>
-                <Text variant="bodyMedium" style={layout.secondary}>
+                <Text
+                  variant="titleSmall"
+                  numberOfLines={1}
+                  style={layout.bold}
+                >
                   {customerLabel}
                 </Text>
-                <View style={layout.rowBetween}>
-                  <Text variant="bodySmall" style={layout.muted}>
-                    Discount: {formatMoney(item.discount)}
-                  </Text>
-                  <Text variant="bodySmall" style={layout.muted}>
-                    {formatDate(item.created_at)}
-                  </Text>
-                </View>
+                <Text variant="bodySmall" style={layout.muted}>
+                  Bill #{item.bill_no} · {formatTime(item.created_at)}
+                </Text>
               </RowCard>
             );
           }}
         />
       )}
 
-      <FAB
-        testID="bills-new-bill-button"
-        icon="plus"
-        label="New Bill"
-        color="#FFFFFF"
-        style={styles.fab}
-        onPress={() => navigation.navigate('CreateBill')}
-      />
+      {showNewBillButton ? (
+        <FAB
+          testID="bills-new-bill-button"
+          icon="plus"
+          label="New Bill"
+          color={colors.onAccent}
+          style={styles.fab}
+          onPress={() => navigation.navigate('CreateBill')}
+        />
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  total: { ...layout.amount, color: colors.primary },
+  total: {
+    fontWeight: '800',
+    color: colors.text,
+    fontVariant: ['tabular-nums'],
+  },
+  amounts: { alignItems: 'flex-end' },
   listWithFab: { paddingBottom: 96 },
   fab: {
     position: 'absolute',
     right: 16,
     bottom: 16,
-    backgroundColor: colors.success,
+    backgroundColor: colors.accent,
   },
 });

@@ -360,12 +360,7 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
           .disabled,
       ).toBe(true);
 
-      // Choose reason from dropdown ("Size issue")
-      await ReactTestRenderer.act(async () => {
-        tree.root
-          .findByProps({ testID: 'return-reason-selector' })
-          .props.onPress();
-      });
+      // Choose reason ("Size issue")
       await ReactTestRenderer.act(async () => {
         tree.root
           .findByProps({ testID: 'return-reason-option-size-issue' })
@@ -448,9 +443,6 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
       await ReactTestRenderer.act(async () => {
         returnTree.root
           .findByProps({ testID: `return-inc-${SALE_ITEM_ID}` })
-          .props.onPress();
-        returnTree.root
-          .findByProps({ testID: 'return-reason-selector' })
           .props.onPress();
       });
       await ReactTestRenderer.act(async () => {
@@ -539,6 +531,10 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
       ).toBe('₹0');
 
       await ReactTestRenderer.act(async () => {
+        await billTree.root.findByProps({ testID: 'bill-charge-button' }).props.onPress();
+      });
+
+      await ReactTestRenderer.act(async () => {
         await billTree.root
           .findByProps({ testID: 'bill-checkout-button' })
           .props.onPress();
@@ -560,8 +556,10 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
         payments: [{ method: 'cash', amount: 0 }],
       });
       expect(billReplaceSpy).toHaveBeenCalledWith(
-        'BillDetails',
-        expect.objectContaining({ saleId: 'sale-exchange-1' }),
+        'BillSuccess',
+        expect.objectContaining({
+          sale: expect.objectContaining({ id: 'sale-exchange-1' }),
+        }),
       );
     } finally {
       await ReactTestRenderer.act(async () => {
@@ -642,9 +640,12 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
       });
 
       expect(
-        tree.root.findByProps({ testID: 'returns-total-amount' }).props
+        tree.root.findByProps({ testID: 'returns-total-cash' }).props.children,
+      ).toBe('₹399');
+      expect(
+        tree.root.findByProps({ testID: 'returns-total-points' }).props
           .children,
-      ).toBe('₹598');
+      ).toBe('199 pts');
       expect(
         tree.root.findByProps({ testID: 'return-row-amount-ret-list-1' }).props
           .children,
@@ -744,8 +745,11 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
           .children,
       ).toBe('colour mismatch');
       expect(
-        tree.root.findByProps({ testID: 'return-detail-item-ri-detail-1' }),
-      ).toBeTruthy();
+        tree.root
+          .findByProps({ testID: 'return-detail-item-ri-detail-1' })
+          .findAll(node => node.props.children === "Men's Crew Neck T-Shirt")
+          .length,
+      ).toBeGreaterThan(0);
 
       await ReactTestRenderer.act(async () => {
         tree.root

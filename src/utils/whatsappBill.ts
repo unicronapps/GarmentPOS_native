@@ -1,13 +1,6 @@
 import { Linking, Share } from 'react-native';
 import { CustomerRecord, SaleRecord } from '../types/billing';
-
-function formatMoney(value: number | string | null | undefined): string {
-  const num = Number(value ?? 0);
-  if (!Number.isFinite(num)) {
-    return '₹0';
-  }
-  return `₹${num.toFixed(num % 1 === 0 ? 0 : 2)}`;
-}
+import { formatMoney } from './format';
 
 export function normalizeWhatsAppPhone(phone?: string | null): string | null {
   if (!phone) {

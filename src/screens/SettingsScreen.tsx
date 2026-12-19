@@ -1,13 +1,14 @@
 import React from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Button, List } from 'react-native-paper';
+import { Button, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { InfoRow, Section } from '../components/ui';
+import { IconBubble, InfoRow, LinkRow, Pill, Section } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { RootStackParamList } from '../navigation/types';
-import { colors } from '../theme';
+import { colors, radius, spacing } from '../theme';
 import { layout } from '../theme/layout';
+import { formatDay } from '../utils/dates';
 import { notifySuccess } from '../utils/feedback';
 
 interface Props {
@@ -17,56 +18,83 @@ interface Props {
   >['navigation'];
 }
 
-function maskToken(token: string): string {
-  if (token.length <= 12) {
-    return token;
-  }
-  return `${token.slice(0, 8)}...${token.slice(-4)}`;
-}
-
-function renderCatalogIcon(props: { color: string; style: object }) {
-  return <List.Icon {...props} icon="tag-multiple-outline" />;
-}
-
-function renderChevron(props: { color: string; style?: object }) {
-  return <List.Icon {...props} icon="chevron-right" />;
-}
-
 export function SettingsScreen({ navigation }: Props = {}) {
   const { tenant, staff, store, signOut } = useAuth();
 
-  const handleSignOut = async () => {
-    await signOut();
-    notifySuccess('Signed out');
+  const confirmSignOut = () => {
+    Alert.alert('Sign out?', 'You will need a new OTP to sign in again.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Sign out',
+        style: 'destructive',
+        onPress: async () => {
+          await signOut();
+          notifySuccess('Signed out');
+        },
+      },
+    ]);
   };
 
   return (
     <SafeAreaView style={layout.screen} edges={['bottom']}>
-      <ScrollView contentContainerStyle={layout.scrollContent}>
+      <ScrollView contentContainerStyle={styles.content}>
         {staff ? (
-          <Section
-            title="Staff Profile"
-            icon="badge-account-outline"
-            testID="settings-staff-card"
-          >
-            <InfoRow label="Name">{staff.name}</InfoRow>
-            <InfoRow label="Role">{staff.role}</InfoRow>
-            <InfoRow label="Phone">{staff.phone}</InfoRow>
-            <InfoRow label="Staff ID">{staff.id}</InfoRow>
+          <Section testID="settings-staff-card">
+            <View style={styles.profile}>
+              <IconBubble icon="account" size={56} />
+              <View style={layout.flex}>
+                <Text variant="titleLarge" style={layout.bold}>
+                  {staff.name}
+                </Text>
+                <Text variant="bodyMedium" style={layout.secondary}>
+                  {staff.phone}
+                </Text>
+              </View>
+              <Pill tone="primary">
+                {staff.role.charAt(0).toUpperCase() + staff.role.slice(1)}
+              </Pill>
+            </View>
           </Section>
+        ) : null}
+
+        {navigation ? (
+          <View style={styles.group}>
+            <Text variant="titleSmall" style={styles.groupTitle}>
+              Catalogue
+            </Text>
+            <LinkRow
+              testID="settings-manage-catalog-button"
+              icon="shape-outline"
+              title="Categories"
+              description="Shirts, jeans, kurtas and so on"
+              onPress={() =>
+                navigation.navigate('BrandsAndCategories', {
+                  initialTab: 'categories',
+                })
+              }
+            />
+            <LinkRow
+              testID="settings-manage-brands-button"
+              icon="tag-outline"
+              title="Brands"
+              description="The brands you sell"
+              onPress={() =>
+                navigation.navigate('BrandsAndCategories', {
+                  initialTab: 'brands',
+                })
+              }
+            />
+          </View>
         ) : null}
 
         {tenant ? (
           <Section
-            title="Store & Plan Details"
+            title="Store"
             icon="storefront-outline"
             testID="settings-tenant-card"
           >
-            <InfoRow label="Store Name">
-              {store?.name ?? tenant.storeName}
-            </InfoRow>
-            <InfoRow label="Store ID">{store?.id ?? tenant.storeId}</InfoRow>
-            <InfoRow label="Phone Number">
+            <InfoRow label="Name">{store?.name ?? tenant.storeName}</InfoRow>
+            <InfoRow label="Phone">
               {store?.phone ?? tenant.phoneNumber}
             </InfoRow>
             {store?.address ? (
@@ -75,46 +103,31 @@ export function SettingsScreen({ navigation }: Props = {}) {
             {store?.gstin ? (
               <InfoRow label="GSTIN">{store.gstin}</InfoRow>
             ) : null}
-            {store?.upi_id ? (
-              <InfoRow label="UPI ID">{store.upi_id}</InfoRow>
-            ) : null}
+            <InfoRow label="UPI ID">{store?.upi_id || 'Not added'}</InfoRow>
             {store ? (
-              <InfoRow label="Loyalty Rule">
-                {store.points_per_100} pts / ₹100 • ₹{store.rupees_per_point} /
-                pt
+              <InfoRow label="Loyalty">
+                {Number(store.points_per_100)} points per ₹100
               </InfoRow>
             ) : null}
-            <InfoRow label="Session Status">{String(tenant.validPlan)}</InfoRow>
-            <InfoRow label="Valid Upto">{tenant.validUpto}</InfoRow>
-            <InfoRow label="Access Token">
-              {maskToken(tenant.accessToken)}
-            </InfoRow>
+            {tenant.validUpto ? (
+              <InfoRow label="Signed in until">
+                {formatDay(tenant.validUpto)}
+              </InfoRow>
+            ) : null}
           </Section>
-        ) : null}
-
-        {navigation ? (
-          <List.Item
-            testID="settings-manage-catalog-button"
-            title="Brands & Categories"
-            description="Manage your product catalog"
-            titleStyle={layout.bold}
-            style={styles.listItem}
-            left={renderCatalogIcon}
-            right={renderChevron}
-            onPress={() => navigation.navigate('BrandsAndCategories')}
-          />
         ) : null}
 
         <Button
           testID="sign-out-button"
-          mode="contained-tonal"
+          mode="contained"
           icon="logout"
           buttonColor={colors.dangerContainer}
           textColor={colors.onDangerContainer}
+          style={styles.signOut}
           contentStyle={styles.signOutContent}
-          onPress={handleSignOut}
+          onPress={confirmSignOut}
         >
-          Sign Out
+          Sign out
         </Button>
       </ScrollView>
     </SafeAreaView>
@@ -122,11 +135,14 @@ export function SettingsScreen({ navigation }: Props = {}) {
 }
 
 const styles = StyleSheet.create({
-  listItem: {
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
+  content: { padding: spacing.lg, paddingTop: 0, gap: spacing.lg },
+  profile: { ...layout.row, gap: spacing.md },
+  group: { gap: spacing.sm },
+  groupTitle: {
+    fontWeight: '700',
+    color: colors.textSecondary,
+    paddingHorizontal: spacing.xs,
   },
-  signOutContent: { height: 48 },
+  signOut: { borderRadius: radius.md },
+  signOutContent: { minHeight: 50 },
 });

@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   Alert,
   FlatList,
@@ -8,12 +14,7 @@ import {
   View,
 } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import {
-  Button,
-  IconButton,
-  SegmentedButtons,
-  Text,
-} from 'react-native-paper';
+import { Button, IconButton, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   AppModal,
@@ -21,7 +22,8 @@ import {
   Notice,
   RowCard,
   SearchField,
-  Section,
+  SegmentedControl,
+  SelectChip,
   StateView,
   useHeaderOffset,
 } from '../components/ui';
@@ -33,7 +35,7 @@ import {
   fetchCatalogItems,
   updateCatalogItem,
 } from '../services/catalogService';
-import { colors } from '../theme';
+import { colors, radius, spacing } from '../theme';
 import { layout } from '../theme/layout';
 import { CatalogItem, CatalogKind } from '../types/catalog';
 import { haptics, notifyError, notifySuccess } from '../utils/feedback';
@@ -59,6 +61,21 @@ function getKindLabels(kind: CatalogKind): {
   };
 }
 
+/** Common garment names, so most categories need no typing. */
+const SUGGESTED_CATEGORIES = [
+  'Shirts',
+  'T-Shirts',
+  'Jeans',
+  'Trousers',
+  'Kurtas',
+  'Sarees',
+  'Dresses',
+  'Leggings',
+  'Jackets',
+  'Innerwear',
+  'Kids Wear',
+];
+
 function hasDuplicateName(
   items: CatalogItem[],
   candidateName: string,
@@ -66,7 +83,8 @@ function hasDuplicateName(
 ): boolean {
   const normalized = candidateName.trim().toLowerCase();
   return items.some(
-    item => item.id !== excludeId && item.name.trim().toLowerCase() === normalized,
+    item =>
+      item.id !== excludeId && item.name.trim().toLowerCase() === normalized,
   );
 }
 
@@ -82,6 +100,7 @@ export function BrandsAndCategoriesScreen({ route }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  const [isAddOpen, setIsAddOpen] = useState(false);
   const [newName, setNewName] = useState('');
   const [searchText, setSearchText] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
@@ -158,11 +177,15 @@ export function BrandsAndCategoriesScreen({ route }: Props) {
     return activeItems.filter(item => item.name.toLowerCase().includes(query));
   }, [activeItems, searchText]);
 
+  const suggestions =
+    activeTab === 'categories'
+      ? SUGGESTED_CATEGORIES.filter(name => !hasDuplicateName(categories, name))
+      : [];
+
   const switchTab = (nextTab: CatalogKind) => {
     if (nextTab === activeTab) {
       return;
     }
-    haptics.tap();
     setActiveTab(nextTab);
     setFormError(null);
     setActionError(null);
@@ -201,6 +224,8 @@ export function BrandsAndCategoriesScreen({ route }: Props) {
       }
       notifySuccess(`${labels.singular} added`, created.name);
       setActiveItems(prev => [...prev, created]);
+      // A search left on could hide the item that was just added
+      setSearchText('');
       setNewName('');
     } catch (err) {
       if (!mountedRef.current) {
@@ -217,6 +242,13 @@ export function BrandsAndCategoriesScreen({ route }: Props) {
         setIsAdding(false);
       }
     }
+  };
+
+  const openAddSheet = () => {
+    // Searching for something missing is usually the start of adding it
+    setNewName(filteredItems.length === 0 ? searchText.trim() : '');
+    setFormError(null);
+    setIsAddOpen(true);
   };
 
   const openEditModal = (item: CatalogItem) => {
@@ -324,8 +356,7 @@ export function BrandsAndCategoriesScreen({ route }: Props) {
 
   const isEditSaveDisabled =
     isSavingEdit || isEditUnchanged || !editName.trim();
-  const itemIcon =
-    activeTab === 'categories' ? 'shape-outline' : 'tag-outline';
+  const itemIcon = activeTab === 'categories' ? 'shape-outline' : 'tag-outline';
 
   return (
     <SafeAreaView style={layout.screen} edges={['bottom']}>
@@ -335,68 +366,28 @@ export function BrandsAndCategoriesScreen({ route }: Props) {
         keyboardVerticalOffset={headerOffset}
       >
         <View style={layout.header}>
-          <SegmentedButtons
+          <SegmentedControl
             value={activeTab}
-            onValueChange={value => switchTab(value as CatalogKind)}
-            buttons={[
+            onChange={switchTab}
+            options={[
               {
                 value: 'categories',
                 label: `Categories (${categories.length})`,
-                icon: 'shape-outline',
                 testID: 'catalog-tab-categories',
               },
               {
                 value: 'brands',
                 label: `Brands (${brands.length})`,
-                icon: 'tag-outline',
                 testID: 'catalog-tab-brands',
               },
             ]}
           />
 
-          <Section>
-            <View style={layout.rowTop}>
-              <FormField
-                testID="catalog-add-input"
-                label={`New ${labels.singular.toLowerCase()} name`}
-                style={layout.flex}
-                error={formError}
-                errorTestID="catalog-form-error"
-                value={newName}
-                onChangeText={text => {
-                  setNewName(text);
-                  if (formError) {
-                    setFormError(null);
-                  }
-                }}
-                placeholder={labels.placeholder}
-                editable={!isAdding}
-                onSubmitEditing={() => {
-                  handleAdd();
-                }}
-                returnKeyType="done"
-              />
-              <Button
-                testID="catalog-add-button"
-                mode="contained"
-                icon="plus"
-                style={styles.inlineButton}
-                loading={isAdding}
-                disabled={isAdding}
-                onPress={() => {
-                  handleAdd();
-                }}
-              >
-                Add
-              </Button>
-            </View>
-          </Section>
-
           <SearchField
             testID="catalog-search-input"
             value={searchText}
             onChangeText={setSearchText}
-            placeholder={`Search ${labels.plural.toLowerCase()}...`}
+            placeholder={`Search ${labels.plural.toLowerCase()}`}
           />
 
           {actionError ? (
@@ -456,7 +447,7 @@ export function BrandsAndCategoriesScreen({ route }: Props) {
                         testID={`catalog-edit-${item.id}`}
                         icon="pencil-outline"
                         size={20}
-                        iconColor={colors.primary}
+                        iconColor={colors.textSecondary}
                         style={styles.iconButton}
                         accessibilityLabel={`Edit ${item.name}`}
                         disabled={isDeletingThis}
@@ -466,7 +457,7 @@ export function BrandsAndCategoriesScreen({ route }: Props) {
                         testID={`catalog-delete-${item.id}`}
                         icon="trash-can-outline"
                         size={20}
-                        iconColor={colors.danger}
+                        iconColor={colors.textSecondary}
                         style={styles.iconButton}
                         accessibilityLabel={`Delete ${item.name}`}
                         loading={isDeletingThis}
@@ -478,6 +469,7 @@ export function BrandsAndCategoriesScreen({ route }: Props) {
                 >
                   <Text
                     variant="titleSmall"
+                    style={layout.bold}
                     testID={`catalog-item-name-${item.id}`}
                   >
                     {item.name}
@@ -487,10 +479,91 @@ export function BrandsAndCategoriesScreen({ route }: Props) {
             }}
           />
         )}
+
+        <View style={styles.footer}>
+          <Button
+            testID="catalog-open-add"
+            mode="contained"
+            icon="plus"
+            style={styles.addButton}
+            contentStyle={styles.addButtonContent}
+            disabled={loading || Boolean(loadError)}
+            onPress={openAddSheet}
+          >
+            Add {labels.singular.toLowerCase()}
+          </Button>
+        </View>
       </KeyboardAvoidingView>
 
       <AppModal
+        visible={isAddOpen}
+        variant="sheet"
+        title={`Add ${labels.singular.toLowerCase()}`}
+        testID="catalog-add-sheet"
+        closeTestID="catalog-add-close"
+        scrollable
+        onClose={() => {
+          if (!isAdding) {
+            setIsAddOpen(false);
+          }
+        }}
+      >
+        <FormField
+          testID="catalog-add-input"
+          label={`${labels.singular} name`}
+          error={formError}
+          errorTestID="catalog-form-error"
+          value={newName}
+          onChangeText={text => {
+            setNewName(text);
+            if (formError) {
+              setFormError(null);
+            }
+          }}
+          placeholder={labels.placeholder}
+          autoCapitalize="words"
+          autoFocus
+          editable={!isAdding}
+          onSubmitEditing={handleAdd}
+          returnKeyType="done"
+        />
+        {suggestions.length > 0 ? (
+          <View style={layout.wrap}>
+            {suggestions.map(name => (
+              <SelectChip
+                key={name}
+                testID={`catalog-suggestion-${name}`}
+                selected={newName.trim() === name}
+                disabled={isAdding}
+                onPress={() => {
+                  setNewName(name);
+                  setFormError(null);
+                }}
+              >
+                {name}
+              </SelectChip>
+            ))}
+          </View>
+        ) : null}
+        <Button
+          testID="catalog-add-button"
+          mode="contained"
+          style={styles.addButton}
+          contentStyle={styles.addButtonContent}
+          loading={isAdding}
+          disabled={isAdding}
+          onPress={handleAdd}
+        >
+          Save
+        </Button>
+        <Text variant="bodySmall" style={styles.hint}>
+          This stays open so you can add several.
+        </Text>
+      </AppModal>
+
+      <AppModal
         visible={Boolean(editingItem)}
+        variant="sheet"
         onClose={() => {
           if (!isSavingEdit) {
             setEditingItem(null);
@@ -543,7 +616,10 @@ export function BrandsAndCategoriesScreen({ route }: Props) {
 }
 
 const styles = StyleSheet.create({
-  inlineButton: { marginTop: 8 },
+  footer: { padding: spacing.lg, paddingTop: spacing.sm },
+  addButton: { borderRadius: radius.md },
+  addButtonContent: { minHeight: 50 },
+  hint: { textAlign: 'center', color: colors.textMuted },
   itemActions: { flexDirection: 'row' },
   iconButton: { margin: 0 },
 });

@@ -1,4 +1,5 @@
 import React from 'react';
+import { Alert } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import App from '../App';
@@ -304,6 +305,9 @@ describe('Auth OTP flow, global staff/store state, and Bearer token', () => {
         tree.root.findByProps({ testID: 'settings-tenant-card' }),
       ).toBeTruthy();
 
+      jest.spyOn(Alert, 'alert').mockImplementation((_title, _msg, buttons) => {
+        buttons?.find(button => button.style === 'destructive')?.onPress?.();
+      });
       const signOutButton = tree.root.findByProps({
         testID: 'sign-out-button',
       });

@@ -5,6 +5,7 @@ import {
 } from '../config/api';
 import { CreateReturnRequest, ReturnRecord } from '../types/billing';
 import { buildApiHeaders, extractApiErrorMessage } from './apiHelpers';
+import { clearStoreDetailsCache } from './productService';
 
 export async function createReturn(
   request: Omit<CreateReturnRequest, 'store_id' | 'staff_id'> & {
@@ -32,6 +33,7 @@ export async function createReturn(
     throw new Error(await extractApiErrorMessage(response));
   }
 
+  clearStoreDetailsCache();
   return (await response.json()) as ReturnRecord;
 }
 

@@ -58,9 +58,7 @@ export function TabHeader({
 
 const styles = StyleSheet.create({
   header: {
-    backgroundColor: colors.surface,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
+    backgroundColor: colors.background,
   },
-  title: { fontWeight: '700', fontSize: 20, color: colors.text },
+  title: { fontWeight: '800', fontSize: 22, color: colors.text },
 });

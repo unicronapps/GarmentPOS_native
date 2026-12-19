@@ -1,26 +1,48 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import {
+  Alert,
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
-  Button,
+  ActivityIndicator,
   Divider,
+  Icon,
   IconButton,
-  SegmentedButtons,
   Text,
 } from 'react-native-paper';
 import { BarcodeScannerPanel } from '../components/billing/BarcodeScannerPanel';
+import { CartRow } from '../components/billing/CartRow';
+import { CustomerSheet } from '../components/billing/CustomerSheet';
+import { PaymentSheet } from '../components/billing/PaymentSheet';
 import {
-  FormField,
+  CatalogStatus,
+  CatalogVariant,
+  ProductSearchResults,
+  searchCatalog,
+} from '../components/billing/ProductSearchResults';
+import {
   IconBubble,
-  InfoRow,
   KeyboardScreen,
   Notice,
   Pill,
-  QtyStepper,
   Section,
+  SellButton,
 } from '../components/ui';
 import { STATIC_STAFF_ID, STATIC_STORE_ID } from '../config/api';
 import { useAuth } from '../context/AuthContext';
+import { useKeyboardVisible } from '../hooks/useKeyboardVisible';
 import { RootStackParamList } from '../navigation/types';
 import {
   createCustomer,
@@ -28,12 +50,8 @@ import {
 } from '../services/customerService';
 import { createSale, loadStoreBarcodeIndex } from '../services/salesService';
 import { fetchVariantByBarcode } from '../services/productService';
-import {
-  BillCartItem,
-  CustomerRecord,
-  PaymentMethod,
-} from '../types/billing';
-import { colors, spacing } from '../theme';
+import { BillCartItem, CustomerRecord, PaymentMethod } from '../types/billing';
+import { colors, fontFamily, radius, spacing } from '../theme';
 import { layout } from '../theme/layout';
 import { haptics, notifyError, notifySuccess } from '../utils/feedback';
 import { formatMoney } from '../utils/format';
@@ -43,15 +61,14 @@ import { VariantLabelInfo } from '../utils/whatsappBill';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CreateBill'>;
 
-const PAYMENT_METHODS: Array<{
-  key: PaymentMethod;
-  label: string;
-  icon: string;
-}> = [
-  { key: 'cash', label: 'Cash', icon: 'cash' },
-  { key: 'upi', label: 'UPI', icon: 'qrcode' },
-  { key: 'card', label: 'Card', icon: 'credit-card-outline' },
-];
+/** Typed letters before product names are searched; one matches too much. */
+const MIN_SEARCH_LENGTH = 2;
+
+/** Parses an amount field; null when it is empty or not a valid amount. */
+function parseAmount(text: string): number | null {
+  const parsed = Number(text.trim());
+  return text.trim() && Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+}
 
 export function CreateBillScreen({ navigation, route }: Props) {
   const { tenant, staff, store, accessToken } = useAuth();
@@ -61,18 +78,22 @@ export function CreateBillScreen({ navigation, route }: Props) {
   const initialPointsToRedeem = route.params?.initialPointsToRedeem;
   const exchangeFromBillNo = route.params?.exchangeFromBillNo;
 
-  const barcodeIndexRef = useRef<Map<string, Omit<BillCartItem, 'qty'>>>(
-    new Map(),
-  );
-  const indexLoadedRef = useRef(false);
+  const barcodeIndexRef = useRef<Map<string, CatalogVariant>>(new Map());
+  const allowLeaveRef = useRef(false);
   const submitLockRef = useRef(false);
   const scanInFlightRef = useRef(false);
   const lastScanRef = useRef<{ code: string; at: number } | null>(null);
 
   const { height: windowHeight } = useWindowDimensions();
-  const scannerHeight = Math.max(180, Math.round(windowHeight / 3));
+  const scannerHeight = Math.max(180, Math.round(windowHeight * 0.28));
 
-  const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const keyboardVisible = useKeyboardVisible();
+  const [isScannerOpen, setIsScannerOpen] = useState(true);
+  const [openSheet, setOpenSheet] = useState<'customer' | 'payment' | null>(
+    null,
+  );
+  const [catalog, setCatalog] = useState<CatalogVariant[]>([]);
+  const [catalogStatus, setCatalogStatus] = useState<CatalogStatus>('loading');
   const [scannerStatus, setScannerStatus] = useState<{
     message: string;
     isError: boolean;
@@ -106,12 +127,12 @@ export function CreateBillScreen({ navigation, route }: Props) {
   );
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
   const [paymentReference, setPaymentReference] = useState('');
+  const [cashReceivedText, setCashReceivedText] = useState('');
 
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // The checkout button is pinned, so the inline error may be scrolled away
+  // The confirm button is pinned, so the inline error may be scrolled away
   const failCheckout = (message: string) => {
     setSubmitError(message);
     notifyError('Bill not created', message);
@@ -120,30 +141,69 @@ export function CreateBillScreen({ navigation, route }: Props) {
   const refreshBarcodeIndex = useCallback(async () => {
     const index = await loadStoreBarcodeIndex(storeId, accessToken);
     barcodeIndexRef.current = index;
-    indexLoadedRef.current = true;
+    setCatalog([...index.values()]);
+    setCatalogStatus('ready');
     return index;
   }, [storeId, accessToken]);
 
   useEffect(() => {
-    refreshBarcodeIndex().catch(() => {
-      // Allow manual retry when scanning/adding barcode
-    });
+    // Adding by barcode still works without the list, one lookup at a time
+    refreshBarcodeIndex().catch(() => setCatalogStatus('error'));
   }, [refreshBarcodeIndex]);
 
   const handleRefreshCatalog = async () => {
-    setIsRefreshing(true);
+    setCatalogStatus('loading');
     try {
       await refreshBarcodeIndex();
-      notifySuccess('Catalog refreshed');
     } catch (error) {
+      setCatalogStatus('error');
       notifyError(
         'Refresh failed',
         error instanceof Error ? error.message : undefined,
       );
-    } finally {
-      setIsRefreshing(false);
     }
   };
+
+  // A started bill only lives on this screen, so leaving would lose it
+  const hasItems = cartItems.length > 0;
+  useEffect(() => {
+    return navigation.addListener('beforeRemove', event => {
+      if (!hasItems || allowLeaveRef.current) {
+        return;
+      }
+      event.preventDefault();
+      Alert.alert(
+        'Discard this bill?',
+        'The items you added will be removed.',
+        [
+          { text: 'Keep billing', style: 'cancel' },
+          {
+            text: 'Discard',
+            style: 'destructive',
+            onPress: () => {
+              allowLeaveRef.current = true;
+              navigation.dispatch(event.data.action);
+            },
+          },
+        ],
+      );
+    });
+  }, [navigation, hasItems]);
+
+  /** Adds one piece and moves it to the top, where the cashier is looking. */
+  const addVariantToCart = useCallback((variant: CatalogVariant) => {
+    setCartItems(prev => {
+      const existing = prev.find(item => item.variantId === variant.variantId);
+      return [
+        existing
+          ? { ...existing, qty: existing.qty + 1 }
+          : { ...variant, qty: 1 },
+        ...prev.filter(item => item.variantId !== variant.variantId),
+      ];
+    });
+    setBarcodeError(null);
+    setSubmitError(null);
+  }, []);
 
   const addBarcodeToCart = useCallback(
     async (rawBarcode: string, fromCamera: boolean) => {
@@ -218,17 +278,7 @@ export function CreateBillScreen({ navigation, route }: Props) {
         }
 
         const foundVariant = match;
-        setCartItems(prev => {
-          const existingIdx = prev.findIndex(
-            item => item.variantId === foundVariant.variantId,
-          );
-          if (existingIdx >= 0) {
-            return prev.map((item, idx) =>
-              idx === existingIdx ? { ...item, qty: item.qty + 1 } : item,
-            );
-          }
-          return [...prev, { ...foundVariant, qty: 1 }];
-        });
+        addVariantToCart(foundVariant);
 
         notifyScanSuccess({
           productName: foundVariant.productName,
@@ -244,8 +294,6 @@ export function CreateBillScreen({ navigation, route }: Props) {
         } else {
           setBarcodeInput('');
         }
-        setBarcodeError(null);
-        setSubmitError(null);
       } catch (error) {
         const msg =
           error instanceof Error
@@ -265,10 +313,35 @@ export function CreateBillScreen({ navigation, route }: Props) {
         }
       }
     },
-    [refreshBarcodeIndex, storeId, accessToken],
+    [addVariantToCart, refreshBarcodeIndex, storeId, accessToken],
   );
 
+  const searchText = barcodeInput.trim();
+  const isSearching = searchText.length >= MIN_SEARCH_LENGTH;
+  const searchResults = useMemo(
+    () => (isSearching ? searchCatalog(catalog, searchText) : []),
+    [catalog, isSearching, searchText],
+  );
+
+  const handleSelectResult = (variant: CatalogVariant) => {
+    haptics.success();
+    addVariantToCart(variant);
+    setBarcodeInput('');
+  };
+
   const handleAddBarcode = () => {
+    // Letters usually mean a product name. Digits always go to the barcode
+    // lookup, so part of a barcode can never add the wrong garment.
+    const isName =
+      /[^\d\s-]/.test(searchText) && !barcodeIndexRef.current.has(searchText);
+    if (isName && searchResults.length === 1) {
+      handleSelectResult(searchResults[0]);
+      return;
+    }
+    if (isName && searchResults.length > 1) {
+      setBarcodeError('Tap the item you want from the list.');
+      return;
+    }
     addBarcodeToCart(barcodeInput, false);
   };
 
@@ -319,6 +392,7 @@ export function CreateBillScreen({ navigation, route }: Props) {
         setCustomerStatus('found');
         setCustomerNameInput(existing.name ?? '');
         haptics.success();
+        setOpenSheet(null);
         return existing;
       }
       setSelectedCustomer(null);
@@ -357,6 +431,7 @@ export function CreateBillScreen({ navigation, route }: Props) {
       setSelectedCustomer(created);
       setCustomerStatus('found');
       setCustomerNameInput(created.name ?? '');
+      setOpenSheet(null);
       notifySuccess('Customer added', created.name || created.phone);
       return created;
     } catch (error) {
@@ -369,18 +444,33 @@ export function CreateBillScreen({ navigation, route }: Props) {
     }
   };
 
+  const handleChangePhone = (text: string) => {
+    setCustomerPhone(text);
+    setSelectedCustomer(null);
+    setCustomerStatus('idle');
+    setPointsText('');
+    setCustomerError(null);
+  };
+
+  const handleRemoveCustomer = () => {
+    handleChangePhone('');
+    setCustomerNameInput('');
+  };
+
+  const handleCloseCustomer = () => {
+    // Checkout saves a typed number as a customer, so drop an unfinished one
+    if (!selectedCustomer && customerPhone.replace(/\D/g, '').length < 4) {
+      handleRemoveCustomer();
+    }
+    setOpenSheet(null);
+  };
+
   const subtotal = useMemo(
-    () =>
-      cartItems.reduce((sum, item) => sum + item.unitPrice * item.qty, 0),
+    () => cartItems.reduce((sum, item) => sum + item.unitPrice * item.qty, 0),
     [cartItems],
   );
 
-  const discountNum = useMemo(() => {
-    const parsed = Number(discountText.trim());
-    return discountText.trim() && Number.isFinite(parsed) && parsed >= 0
-      ? parsed
-      : 0;
-  }, [discountText]);
+  const discountNum = parseAmount(discountText) ?? 0;
 
   const pointsNum = useMemo(() => {
     const cleaned = sanitizeIntegerInput(pointsText);
@@ -388,6 +478,7 @@ export function CreateBillScreen({ navigation, route }: Props) {
   }, [pointsText]);
 
   const totalPayable = Math.max(0, subtotal - discountNum - pointsNum);
+  const cashReceived = parseAmount(cashReceivedText);
 
   const handleCheckout = async () => {
     if (submitLockRef.current) {
@@ -463,11 +554,12 @@ export function CreateBillScreen({ navigation, route }: Props) {
       }
 
       const finalTotal = Math.max(0, subtotal - discountNum - pointsNum);
+      const method: PaymentMethod = finalTotal > 0 ? paymentMethod : 'cash';
       const payments = [
         {
-          method: paymentMethod,
+          method,
           amount: finalTotal,
-          ...(paymentReference.trim()
+          ...(method !== 'cash' && paymentReference.trim()
             ? { reference: paymentReference.trim() }
             : {}),
         },
@@ -498,16 +590,17 @@ export function CreateBillScreen({ navigation, route }: Props) {
         };
       }
 
-      refreshBarcodeIndex().catch(() => {});
-      notifySuccess(
-        `Bill #${sale.bill_no} created`,
-        `${formatMoney(sale.total)} paid`,
-      );
-      navigation.replace('BillDetails', {
-        saleId: sale.id,
-        initialSale: sale,
+      haptics.success();
+      allowLeaveRef.current = true;
+      setOpenSheet(null);
+      navigation.replace('BillSuccess', {
+        sale,
         customer: customerForSale ?? null,
         variantLabels,
+        changeDue:
+          method === 'cash' && cashReceived !== null
+            ? Math.max(0, cashReceived - finalTotal)
+            : 0,
       });
     } catch (error) {
       failCheckout(
@@ -523,385 +616,330 @@ export function CreateBillScreen({ navigation, route }: Props) {
 
   const totalPieces = cartItems.reduce((sum, item) => sum + item.qty, 0);
 
+  const showScanner = isScannerOpen && !keyboardVisible;
+
   return (
     <KeyboardScreen
       top={
-        isScannerOpen ? (
-          <BarcodeScannerPanel
-            height={scannerHeight}
-            statusMessage={scannerStatus?.message}
-            statusIsError={scannerStatus?.isError}
-            onCodeScanned={handleCameraCodeScanned}
-            onClose={() => {
-              setIsScannerOpen(false);
-              setScannerStatus(null);
-            }}
-          />
-        ) : null
+        <View style={styles.top}>
+          {showScanner ? (
+            <BarcodeScannerPanel
+              height={scannerHeight}
+              isActive={openSheet === null}
+              statusMessage={scannerStatus?.message}
+              statusIsError={scannerStatus?.isError}
+              onCodeScanned={handleCameraCodeScanned}
+              onClose={() => {
+                setIsScannerOpen(false);
+                setScannerStatus(null);
+              }}
+            />
+          ) : null}
+
+          <View style={styles.searchArea}>
+            <View style={styles.search}>
+              <Icon source="magnify" size={24} color={colors.textMuted} />
+              <TextInput
+                testID="bill-barcode-input"
+                accessibilityLabel="Search product name or enter barcode"
+                style={styles.searchInput}
+                value={barcodeInput}
+                onChangeText={text => {
+                  setBarcodeInput(text);
+                  setBarcodeError(null);
+                }}
+                placeholder="Product name or barcode"
+                placeholderTextColor={colors.textMuted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="done"
+                // Keeps focus so a handheld scanner can send code after code
+                submitBehavior="submit"
+                onSubmitEditing={handleAddBarcode}
+                editable={!isSubmitting}
+              />
+              {isLookingUpBarcode ? (
+                <ActivityIndicator size={20} style={styles.searchBusy} />
+              ) : barcodeInput ? (
+                <>
+                  <IconButton
+                    testID="bill-search-clear"
+                    icon="close"
+                    size={20}
+                    style={styles.searchButton}
+                    accessibilityLabel="Clear search"
+                    onPress={() => {
+                      setBarcodeInput('');
+                      setBarcodeError(null);
+                    }}
+                  />
+                  <IconButton
+                    testID="bill-add-barcode-button"
+                    icon="plus"
+                    mode="contained"
+                    size={22}
+                    style={styles.searchButton}
+                    accessibilityLabel="Add to bill"
+                    disabled={isSubmitting}
+                    onPress={handleAddBarcode}
+                  />
+                </>
+              ) : !showScanner ? (
+                <IconButton
+                  testID="bill-scan-camera-button"
+                  icon="barcode-scan"
+                  mode="contained-tonal"
+                  size={22}
+                  style={styles.searchButton}
+                  accessibilityLabel="Scan with camera"
+                  disabled={isSubmitting}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setScannerStatus(null);
+                    setIsScannerOpen(true);
+                  }}
+                />
+              ) : null}
+            </View>
+            {barcodeError ? (
+              <Text
+                variant="bodyMedium"
+                style={styles.searchError}
+                testID="bill-barcode-error"
+                accessibilityLiveRegion="polite"
+              >
+                {barcodeError}
+              </Text>
+            ) : null}
+          </View>
+        </View>
       }
       footer={
         <>
           <View style={layout.flex}>
-            <Text variant="labelMedium" style={layout.muted}>
-              Total Payable
+            <Text variant="labelLarge" style={layout.muted}>
+              {totalPieces} {totalPieces === 1 ? 'piece' : 'pieces'}
             </Text>
             <Text
-              variant="headlineSmall"
-              style={layout.amount}
+              variant="headlineMedium"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={styles.total}
               testID="bill-total"
             >
               {formatMoney(totalPayable)}
             </Text>
           </View>
-          <Button
-            testID="bill-checkout-button"
-            mode="contained"
-            icon="check-circle-outline"
-            buttonColor={colors.success}
-            contentStyle={styles.checkoutContent}
-            labelStyle={styles.checkoutLabel}
-            loading={isSubmitting}
-            disabled={isSubmitting || cartItems.length === 0}
-            onPress={handleCheckout}
+          <SellButton
+            testID="bill-charge-button"
+            disabled={cartItems.length === 0}
+            style={styles.charge}
+            onPress={() => {
+              setSubmitError(null);
+              setOpenSheet('payment');
+            }}
           >
-            Create Bill
-          </Button>
+            Charge
+          </SellButton>
+        </>
+      }
+      modals={
+        <>
+          <CustomerSheet
+            visible={openSheet === 'customer'}
+            phone={customerPhone}
+            name={customerNameInput}
+            customer={selectedCustomer}
+            isNew={customerStatus === 'new'}
+            error={customerError}
+            isLookingUp={isLookingUpCustomer}
+            isCreating={isCreatingCustomer}
+            onChangePhone={handleChangePhone}
+            onChangeName={setCustomerNameInput}
+            onLookup={handleLookupCustomer}
+            onCreate={handleCreateCustomer}
+            onRemove={handleRemoveCustomer}
+            onClose={handleCloseCustomer}
+          />
+          <PaymentSheet
+            visible={openSheet === 'payment'}
+            subtotal={subtotal}
+            discount={discountNum}
+            points={pointsNum}
+            total={totalPayable}
+            discountText={discountText}
+            pointsText={pointsText}
+            pointsBalance={selectedCustomer?.points_balance ?? 0}
+            method={paymentMethod}
+            reference={paymentReference}
+            cashReceivedText={cashReceivedText}
+            cashReceived={cashReceived}
+            upiId={store?.upi_id}
+            storeName={store?.name ?? tenant?.storeName ?? ''}
+            error={submitError}
+            isSubmitting={isSubmitting}
+            onChangeDiscount={text => {
+              setDiscountText(text);
+              setCashReceivedText('');
+            }}
+            onChangePoints={text => {
+              setPointsText(sanitizeIntegerInput(text));
+              setCashReceivedText('');
+            }}
+            onChangeMethod={setPaymentMethod}
+            onChangeReference={setPaymentReference}
+            onChangeCashReceived={setCashReceivedText}
+            onConfirm={handleCheckout}
+            onClose={() => {
+              if (!isSubmitting) {
+                setCashReceivedText('');
+                setOpenSheet(null);
+              }
+            }}
+          />
         </>
       }
     >
-      {exchangeFromBillNo ? (
-        <Notice
-          tone="primary"
-          icon="swap-horizontal"
-          testID="bill-exchange-banner"
-        >
-          Exchange for Bill #{exchangeFromBillNo} —{' '}
-          {selectedCustomer
-            ? `${selectedCustomer.points_balance} loyalty point(s) available`
-            : 'select new item(s) below'}
-        </Notice>
-      ) : null}
-
-      {submitError ? (
-        <Notice tone="danger" testID="bill-submit-error">
-          {submitError}
-        </Notice>
-      ) : null}
-
-      {/* Barcode Entry */}
-      <Section
-        title="Add Item"
-        icon="barcode-scan"
-        right={
-          <IconButton
-            testID="bill-refresh-catalog-button"
-            icon="refresh"
-            size={20}
-            style={styles.headerIcon}
-            accessibilityLabel="Refresh catalog"
-            loading={isRefreshing}
-            disabled={isRefreshing}
-            onPress={handleRefreshCatalog}
-          />
-        }
-      >
-        <Button
-          testID="bill-scan-camera-button"
-          mode="contained-tonal"
-          icon={isScannerOpen ? 'camera-off-outline' : 'camera-outline'}
-          disabled={isSubmitting}
-          onPress={() => {
-            setScannerStatus(null);
-            setIsScannerOpen(prev => !prev);
-          }}
-        >
-          {isScannerOpen ? 'Close Camera' : 'Scan with Camera'}
-        </Button>
-
-        <View style={layout.rowTop}>
-          <FormField
-            testID="bill-barcode-input"
-            label="Barcode"
-            icon="barcode"
-            style={layout.flex}
-            error={barcodeError}
-            errorTestID="bill-barcode-error"
-            value={barcodeInput}
-            onChangeText={text => {
-              setBarcodeInput(text);
-              if (barcodeError) {
-                setBarcodeError(null);
-              }
-            }}
-            placeholder="Scan or enter barcode"
-            autoCapitalize="none"
-            returnKeyType="done"
-            onSubmitEditing={handleAddBarcode}
-            editable={!isSubmitting}
-          />
-          <Button
-            testID="bill-add-barcode-button"
-            mode="contained"
-            style={styles.inlineButton}
-            loading={isLookingUpBarcode}
-            disabled={isLookingUpBarcode || isSubmitting}
-            onPress={handleAddBarcode}
-          >
-            Add
-          </Button>
-        </View>
-      </Section>
-
-      {/* Bill Items */}
-      <Section
-        title="Bill Items"
-        icon="cart-outline"
-        right={<Pill tone="primary">{totalPieces} pcs</Pill>}
-      >
-        {cartItems.length === 0 ? (
-          <View style={styles.emptyCart}>
-            <IconBubble icon="cart-plus" tone="neutral" size={48} />
-            <Text
-              variant="bodyMedium"
-              style={styles.emptyCartText}
-              testID="bill-cart-empty"
-            >
-              No items added yet. Scan or enter a variant barcode above.
-            </Text>
-          </View>
-        ) : (
-          cartItems.map((item, index) => (
-            <View
-              key={item.variantId}
-              testID={`cart-item-${item.variantId}`}
-              style={layout.stack}
-            >
-              {index > 0 ? <Divider /> : null}
-              <View style={layout.rowTop}>
-                <View style={layout.flex}>
-                  <Text variant="titleSmall" style={layout.bold}>
-                    {item.productName}
-                  </Text>
-                  <Text variant="bodySmall" style={layout.muted}>
-                    {item.colour} / {item.size} • {item.barcode}
-                  </Text>
-                </View>
-                <IconButton
-                  testID={`cart-remove-${item.variantId}`}
-                  icon="trash-can-outline"
-                  size={20}
-                  iconColor={colors.danger}
-                  style={styles.headerIcon}
-                  accessibilityLabel={`Remove ${item.productName}`}
-                  onPress={() => {
-                    haptics.tap();
-                    handleRemoveItem(item.variantId);
-                  }}
-                />
-              </View>
-              <View style={layout.rowBetween}>
-                <QtyStepper
-                  value={item.qty}
-                  valueTestID={`cart-qty-${item.variantId}`}
-                  decrementTestID={`cart-dec-${item.variantId}`}
-                  incrementTestID={`cart-inc-${item.variantId}`}
-                  onDecrement={() => handleAdjustQty(item.variantId, -1)}
-                  onIncrement={() => handleAdjustQty(item.variantId, 1)}
-                />
-                <View style={styles.linePrice}>
-                  <Text variant="titleMedium" style={layout.amount}>
-                    {formatMoney(item.unitPrice * item.qty)}
-                  </Text>
-                  <Text variant="bodySmall" style={layout.muted}>
-                    {formatMoney(item.unitPrice)} each
-                  </Text>
-                </View>
-              </View>
-              {item.qty > item.stockQty ? (
-                <Notice tone="warning">Only {item.stockQty} in stock</Notice>
-              ) : null}
-            </View>
-          ))
-        )}
-      </Section>
-
-      {/* Customer Lookup / Create */}
-      <Section title="Customer (Optional)" icon="account-outline">
-        <View style={layout.rowTop}>
-          <FormField
-            testID="bill-customer-phone-input"
-            label="Customer phone"
-            icon="phone-outline"
-            style={layout.flex}
-            error={customerError}
-            errorTestID="bill-customer-error"
-            value={customerPhone}
-            onChangeText={text => {
-              setCustomerPhone(text);
-              setSelectedCustomer(null);
-              setCustomerStatus('idle');
-              setPointsText('');
-              if (customerError) {
-                setCustomerError(null);
-              }
-            }}
-            keyboardType="phone-pad"
-            returnKeyType="search"
-            onSubmitEditing={handleLookupCustomer}
-            editable={!isSubmitting}
-          />
-          <Button
-            testID="bill-customer-lookup-button"
-            mode="contained-tonal"
-            style={styles.inlineButton}
-            loading={isLookingUpCustomer}
-            disabled={isLookingUpCustomer || isSubmitting}
-            onPress={handleLookupCustomer}
-          >
-            Lookup
-          </Button>
-        </View>
-
-        {customerStatus === 'found' && selectedCustomer ? (
-          <View style={styles.customerFound} testID="bill-existing-customer">
-            <IconBubble icon="account-check-outline" tone="success" />
-            <View style={layout.flex}>
-              <Text
-                variant="titleSmall"
-                style={layout.bold}
-                testID="bill-existing-customer-name"
-              >
-                {selectedCustomer.name || 'Customer'}
-              </Text>
-              <Text variant="bodySmall" style={layout.secondary}>
-                {selectedCustomer.phone}
-              </Text>
-            </View>
-            <Pill tone="success">{selectedCustomer.points_balance} pts</Pill>
-          </View>
-        ) : null}
-
-        {customerStatus === 'new' ? (
-          <View style={layout.stack} testID="bill-new-customer-form">
-            <Notice tone="primary" icon="account-plus-outline">
-              New customer. Enter a name to add them.
-            </Notice>
-            <View style={layout.rowTop}>
-              <FormField
-                testID="bill-customer-name-input"
-                label="Customer name"
-                style={layout.flex}
-                value={customerNameInput}
-                onChangeText={setCustomerNameInput}
-                autoCapitalize="words"
-                editable={!isCreatingCustomer && !isSubmitting}
-              />
-              <Button
-                testID="bill-create-customer-button"
-                mode="contained"
-                style={styles.inlineButton}
-                loading={isCreatingCustomer}
-                disabled={isCreatingCustomer || isSubmitting}
-                onPress={handleCreateCustomer}
-              >
-                Create
-              </Button>
-            </View>
-          </View>
-        ) : null}
-      </Section>
-
-      {/* Payment & Totals */}
-      <Section title="Payment & Summary" icon="wallet-outline">
-        <View style={layout.rowTop}>
-          <FormField
-            testID="bill-discount-input"
-            label="Discount"
-            prefix="₹"
-            style={layout.flex}
-            value={discountText}
-            onChangeText={setDiscountText}
-            placeholder="0"
-            keyboardType="decimal-pad"
-            editable={!isSubmitting}
-          />
-          {selectedCustomer && selectedCustomer.points_balance > 0 ? (
-            <FormField
-              testID="bill-points-input"
-              label={`Points (max ${selectedCustomer.points_balance})`}
-              style={layout.flex}
-              value={pointsText}
-              onChangeText={text => setPointsText(sanitizeIntegerInput(text))}
-              placeholder="0"
-              keyboardType="number-pad"
-              editable={!isSubmitting}
-            />
-          ) : null}
-        </View>
-
-        <SegmentedButtons
-          value={paymentMethod}
-          onValueChange={value => {
-            haptics.tap();
-            setPaymentMethod(value as PaymentMethod);
-          }}
-          buttons={PAYMENT_METHODS.map(method => ({
-            value: method.key,
-            label: method.label,
-            icon: method.icon,
-            testID: `payment-method-${method.key}`,
-          }))}
+      {isSearching ? (
+        <ProductSearchResults
+          results={searchResults}
+          status={catalogStatus}
+          onSelect={handleSelectResult}
+          onRefresh={handleRefreshCatalog}
         />
+      ) : (
+        <>
+          {exchangeFromBillNo ? (
+            <Notice
+              tone="primary"
+              icon="swap-horizontal"
+              testID="bill-exchange-banner"
+            >
+              Exchange for Bill #{exchangeFromBillNo} —{' '}
+              {selectedCustomer
+                ? `${selectedCustomer.points_balance} loyalty point(s) available`
+                : 'add the new item(s)'}
+            </Notice>
+          ) : null}
 
-        {paymentMethod !== 'cash' ? (
-          <FormField
-            testID="payment-reference-input"
-            label="Reference (optional)"
-            value={paymentReference}
-            onChangeText={setPaymentReference}
-            placeholder="UPI / Card transaction ref"
-            editable={!isSubmitting}
-          />
-        ) : null}
+          <Pressable
+            testID="bill-customer-button"
+            accessibilityRole="button"
+            android_ripple={{ color: colors.primaryContainer }}
+            style={styles.customer}
+            onPress={() => setOpenSheet('customer')}
+          >
+            <Icon
+              source={
+                selectedCustomer ? 'account-check' : 'account-plus-outline'
+              }
+              size={24}
+              color={selectedCustomer ? colors.success : colors.primary}
+            />
+            {selectedCustomer ? (
+              <>
+                <Text
+                  variant="titleSmall"
+                  numberOfLines={1}
+                  style={styles.customerName}
+                  testID="bill-existing-customer-name"
+                >
+                  {selectedCustomer.name || selectedCustomer.phone}
+                </Text>
+                <Pill tone="success">
+                  {selectedCustomer.points_balance} pts
+                </Pill>
+              </>
+            ) : (
+              <Text variant="titleSmall" style={styles.customerName}>
+                {customerPhone.trim() || 'Add customer'}
+              </Text>
+            )}
+            <Icon source="chevron-right" size={22} color={colors.textMuted} />
+          </Pressable>
 
-        <Divider />
-        <InfoRow label="Subtotal" valueTestID="bill-subtotal">
-          {formatMoney(subtotal)}
-        </InfoRow>
-        {discountNum > 0 ? (
-          <InfoRow label="Discount" valueColor={colors.danger}>
-            -{formatMoney(discountNum)}
-          </InfoRow>
-        ) : null}
-        {pointsNum > 0 ? (
-          <InfoRow label="Points Redeemed" valueColor={colors.danger}>
-            -{formatMoney(pointsNum)}
-          </InfoRow>
-        ) : null}
-      </Section>
+          {cartItems.length === 0 ? (
+            <View style={styles.emptyCart}>
+              <IconBubble icon="barcode-scan" size={64} />
+              <Text
+                variant="bodyLarge"
+                style={styles.emptyCartText}
+                testID="bill-cart-empty"
+              >
+                Scan a tag or search by name to add the first item.
+              </Text>
+            </View>
+          ) : (
+            <Section style={styles.cart}>
+              {cartItems.map((item, index) => (
+                <View key={item.variantId}>
+                  {index > 0 ? <Divider /> : null}
+                  <CartRow
+                    item={item}
+                    onAdjustQty={handleAdjustQty}
+                    onRemove={handleRemoveItem}
+                  />
+                </View>
+              ))}
+            </Section>
+          )}
+        </>
+      )}
     </KeyboardScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  headerIcon: { margin: 0 },
-  // Lines the button up with the outlined input, whose label adds top space
-  inlineButton: { marginTop: 8 },
-  emptyCart: {
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.md,
+  top: { backgroundColor: colors.background },
+  searchArea: {
+    gap: spacing.xs,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
   },
-  emptyCartText: { textAlign: 'center', color: colors.textMuted },
-  linePrice: { alignItems: 'flex-end' },
-  customerFound: {
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 54,
+    paddingLeft: spacing.md,
+    paddingRight: 5,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+  },
+  searchInput: {
+    flex: 1,
+    minHeight: 54,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 0,
+    fontFamily,
+    fontSize: 16,
+    color: colors.text,
+  },
+  searchButton: { margin: 0, width: 44, height: 44, borderRadius: radius.sm },
+  searchBusy: { marginHorizontal: spacing.md },
+  searchError: { color: colors.danger, paddingHorizontal: spacing.xs },
+  customer: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    padding: spacing.md,
-    borderRadius: 12,
-    backgroundColor: colors.surfaceMuted,
+    minHeight: 54,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    overflow: 'hidden',
   },
-  checkoutContent: { height: 50 },
-  checkoutLabel: { fontSize: 16, fontWeight: '700' },
+  customerName: { flex: 1, fontWeight: '700', color: colors.text },
+  cart: { padding: 0, gap: 0 },
+  emptyCart: {
+    alignItems: 'center',
+    gap: spacing.lg,
+    paddingVertical: 40,
+    paddingHorizontal: spacing.xl,
+  },
+  emptyCartText: { textAlign: 'center', color: colors.textSecondary },
+  total: {
+    fontWeight: '800',
+    color: colors.text,
+    fontVariant: ['tabular-nums'],
+  },
+  charge: { minWidth: 160 },
 });

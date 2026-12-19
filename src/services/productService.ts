@@ -109,7 +109,9 @@ export async function fetchProducts(
   accessToken?: string | null,
 ): Promise<ProductSummary[]> {
   const apiStoreId = resolveApiStoreId(storeId);
-  const url = `${API_BASE_URL}/products?store_id=${encodeURIComponent(apiStoreId)}`;
+  const url = `${API_BASE_URL}/products?store_id=${encodeURIComponent(
+    apiStoreId,
+  )}`;
 
   const response = await fetch(url, {
     method: 'GET',
@@ -178,13 +180,68 @@ export async function fetchProduct(
   return mapApiProductToDetail(data);
 }
 
+const STORE_DETAILS_MAX_AGE_MS = 5 * 60 * 1000;
+
+let storeDetailsCache: {
+  key: string;
+  loadedAt: number;
+  details: Promise<ProductDetail[]>;
+} | null = null;
+
+/** Call after anything that changes products, prices or stock. */
+export function clearStoreDetailsCache(): void {
+  storeDetailsCache = null;
+}
+
+/**
+ * Every product with its variants. The API only returns these one product at a
+ * time, so the result is shared for a few minutes unless `fresh` is set.
+ */
+export function fetchStoreProductDetails(
+  storeId?: string | null,
+  accessToken?: string | null,
+  fresh = false,
+): Promise<ProductDetail[]> {
+  const apiStoreId = resolveApiStoreId(storeId);
+  const key = `${apiStoreId}|${accessToken ?? ''}`;
+  if (
+    !fresh &&
+    storeDetailsCache?.key === key &&
+    Date.now() - storeDetailsCache.loadedAt < STORE_DETAILS_MAX_AGE_MS
+  ) {
+    return storeDetailsCache.details;
+  }
+
+  const details = fetchProducts(apiStoreId, accessToken)
+    .then(summaries =>
+      Promise.all(
+        summaries.map(summary =>
+          fetchProduct(summary.id, apiStoreId, accessToken),
+        ),
+      ),
+    )
+    .then(list =>
+      list.filter((detail): detail is ProductDetail => detail !== null),
+    );
+  const entry = { key, loadedAt: Date.now(), details };
+  storeDetailsCache = entry;
+  details.catch(() => {
+    if (storeDetailsCache === entry) {
+      storeDetailsCache = null;
+    }
+  });
+  return details;
+}
+
 export async function fetchVariantByBarcode(
   barcode: string,
   storeId?: string | null,
   accessToken?: string | null,
 ): Promise<ApiVariantByBarcodeResponse | null> {
   const apiStoreId = resolveApiStoreId(storeId);
-  const query = `store_id=${encodeURIComponent(apiStoreId)}&barcode=${encodeURIComponent(barcode.trim())}`;
+  const query = `store_id=${encodeURIComponent(
+    apiStoreId,
+  )}&barcode=${encodeURIComponent(barcode.trim())}`;
   const response = await fetch(
     `${API_BASE_URL}/products/variants/by-barcode?${query}`,
     {
@@ -264,6 +321,7 @@ export async function saveProduct(
   if (!httpResponse.ok) {
     throw new Error(await extractApiErrorMessage(httpResponse));
   }
+  clearStoreDetailsCache();
 
   const created = (await httpResponse.json()) as CreateProductApiResponse;
   const createdProductId = created.id || request.product.id;
@@ -278,7 +336,9 @@ export async function saveProduct(
           colour: v.colour,
           barcode: v.barcode,
           mrp:
-            v.mrp !== undefined && v.mrp !== null && Number.isFinite(Number(v.mrp))
+            v.mrp !== undefined &&
+            v.mrp !== null &&
+            Number.isFinite(Number(v.mrp))
               ? Number(v.mrp)
               : null,
           selling_price: Number(v.selling_price),
@@ -320,11 +380,11 @@ export async function saveProduct(
       category_id:
         created.category_id !== undefined
           ? created.category_id
-          : (request.product.category_id ?? null),
+          : request.product.category_id ?? null,
       brand_id:
         created.brand_id !== undefined
           ? created.brand_id
-          : (request.product.brand_id ?? null),
+          : request.product.brand_id ?? null,
       hsn_code:
         created.hsn_code !== undefined
           ? created.hsn_code
@@ -367,6 +427,7 @@ export async function updateProduct(
     throw new Error(await extractApiErrorMessage(httpResponse));
   }
 
+  clearStoreDetailsCache();
   const updated = (await httpResponse.json()) as CreateProductApiResponse;
   return {
     success: true,
@@ -390,6 +451,7 @@ export async function deleteProduct(
   if (!httpResponse.ok && httpResponse.status !== 204) {
     throw new Error(await extractApiErrorMessage(httpResponse));
   }
+  clearStoreDetailsCache();
 }
 
 export interface FetchStockMovementsParams {
@@ -492,8 +554,7 @@ async function parseBarcodeConflictError(
       message?: string;
       variant_id?: string;
     };
-    const msg =
-      parsed.error || parsed.detail || parsed.message || fallback;
+    const msg = parsed.error || parsed.detail || parsed.message || fallback;
     const variantId =
       typeof parsed.variant_id === 'string' ? parsed.variant_id : undefined;
     return new BarcodeConflictError(msg, variantId);
@@ -507,7 +568,9 @@ export async function fetchVariantOtherBarcodes(
   accessToken?: string | null,
 ): Promise<VariantOtherBarcodeRecord[]> {
   const response = await fetch(
-    `${API_BASE_URL}/products/variants/${encodeURIComponent(variantId)}/other-barcodes`,
+    `${API_BASE_URL}/products/variants/${encodeURIComponent(
+      variantId,
+    )}/other-barcodes`,
     {
       method: 'GET',
       headers: buildApiHeaders(accessToken, false),
@@ -528,7 +591,9 @@ export async function addVariantOtherBarcode(
   accessToken?: string | null,
 ): Promise<VariantOtherBarcodeRecord> {
   const response = await fetch(
-    `${API_BASE_URL}/products/variants/${encodeURIComponent(variantId)}/other-barcodes`,
+    `${API_BASE_URL}/products/variants/${encodeURIComponent(
+      variantId,
+    )}/other-barcodes`,
     {
       method: 'POST',
       headers: buildApiHeaders(accessToken, true),
@@ -553,7 +618,9 @@ export async function updateVariantOtherBarcode(
   accessToken?: string | null,
 ): Promise<VariantOtherBarcodeRecord> {
   const response = await fetch(
-    `${API_BASE_URL}/products/other-barcodes/${encodeURIComponent(otherBarcodeId)}`,
+    `${API_BASE_URL}/products/other-barcodes/${encodeURIComponent(
+      otherBarcodeId,
+    )}`,
     {
       method: 'PUT',
       headers: buildApiHeaders(accessToken, true),
@@ -577,7 +644,9 @@ export async function deleteVariantOtherBarcode(
   accessToken?: string | null,
 ): Promise<void> {
   const response = await fetch(
-    `${API_BASE_URL}/products/other-barcodes/${encodeURIComponent(otherBarcodeId)}`,
+    `${API_BASE_URL}/products/other-barcodes/${encodeURIComponent(
+      otherBarcodeId,
+    )}`,
     {
       method: 'DELETE',
       headers: buildApiHeaders(accessToken, false),

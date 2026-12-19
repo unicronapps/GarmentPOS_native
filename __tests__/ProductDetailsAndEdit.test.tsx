@@ -427,7 +427,7 @@ describe('ProductDetailsScreen, EditProductScreen, and change detection (real AP
 
       expect(
         tree.root.findByProps({ testID: 'detail-mrp' }).props.children,
-      ).toBe('₹1499');
+      ).toBe('₹1,499');
 
       expect(
         tree.root.findByProps({ testID: 'detail-cell-missing-Olive-XL' }),

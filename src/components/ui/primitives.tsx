@@ -1,9 +1,14 @@
 import React from 'react';
-import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import {
+  Pressable,
+  StyleProp,
+  StyleSheet,
+  View,
+  ViewStyle,
+} from 'react-native';
 import {
   ActivityIndicator,
   Button,
-  Card,
   Chip,
   Icon,
   IconButton,
@@ -13,6 +18,119 @@ import {
 } from 'react-native-paper';
 import { colors, radius, spacing, Tone, tones } from '../../theme';
 import { haptics } from '../../utils/feedback';
+
+/** Marigold button reserved for starting or finishing a sale. */
+export function SellButton({
+  testID,
+  icon,
+  loading,
+  disabled,
+  style,
+  onPress,
+  children,
+}: {
+  testID?: string;
+  icon?: string;
+  loading?: boolean;
+  disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
+  onPress: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <Button
+      testID={testID}
+      mode="contained"
+      icon={icon}
+      buttonColor={colors.accent}
+      textColor={colors.onAccent}
+      loading={loading}
+      disabled={disabled}
+      style={[styles.sellButton, style]}
+      contentStyle={styles.sellButtonContent}
+      labelStyle={styles.sellButtonLabel}
+      onPress={onPress}
+    >
+      {children}
+    </Button>
+  );
+}
+
+/** Two or three equal choices that switch what the screen shows. */
+export function SegmentedControl<Value extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: Value;
+  options: Array<{ value: Value; label: string; testID?: string }>;
+  onChange: (value: Value) => void;
+}) {
+  return (
+    <View style={styles.segments} accessibilityRole="tablist">
+      {options.map(option => {
+        const selected = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            testID={option.testID}
+            accessibilityRole="tab"
+            accessibilityState={{ selected }}
+            style={[styles.segment, selected && styles.segmentSelected]}
+            onPress={() => {
+              haptics.tap();
+              onChange(option.value);
+            }}
+          >
+            <Text
+              variant="titleSmall"
+              numberOfLines={1}
+              style={[
+                styles.segmentLabel,
+                selected && styles.segmentLabelSelected,
+              ]}
+            >
+              {option.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Row that opens another screen. */
+export function LinkRow({
+  testID,
+  icon,
+  title,
+  description,
+  onPress,
+}: {
+  testID?: string;
+  icon: string;
+  title: string;
+  description?: string;
+  onPress: () => void;
+}) {
+  return (
+    <RowCard
+      testID={testID}
+      icon={icon}
+      onPress={onPress}
+      right={<Icon source="chevron-right" size={24} color={colors.textMuted} />}
+    >
+      <Text variant="titleSmall" style={styles.linkTitle}>
+        {title}
+      </Text>
+      {description ? (
+        <Text variant="bodySmall" style={styles.optionDescription}>
+          {description}
+        </Text>
+      ) : null}
+    </RowCard>
+  );
+}
 
 /** Titled card that groups related content on a screen. */
 export function Section({
@@ -31,22 +149,20 @@ export function Section({
   children?: React.ReactNode;
 }) {
   return (
-    <Card mode="outlined" style={[styles.card, style]} testID={testID}>
-      <Card.Content style={styles.sectionContent}>
-        {title ? (
-          <View style={styles.sectionHeader}>
-            {icon ? (
-              <Icon source={icon} size={20} color={colors.primary} />
-            ) : null}
-            <Text variant="titleMedium" style={styles.sectionTitle}>
-              {title}
-            </Text>
-            {right}
-          </View>
-        ) : null}
-        {children}
-      </Card.Content>
-    </Card>
+    <View style={[styles.card, styles.sectionContent, style]} testID={testID}>
+      {title ? (
+        <View style={styles.sectionHeader}>
+          {icon ? (
+            <Icon source={icon} size={20} color={colors.primary} />
+          ) : null}
+          <Text variant="titleMedium" style={styles.sectionTitle}>
+            {title}
+          </Text>
+          {right}
+        </View>
+      ) : null}
+      {children}
+    </View>
   );
 }
 
@@ -67,18 +183,18 @@ export function RowCard({
   children: React.ReactNode;
 }) {
   return (
-    <Card
-      mode="outlined"
-      style={styles.card}
+    <Pressable
       testID={testID}
+      disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      android_ripple={{ color: colors.primaryContainer }}
+      style={[styles.card, styles.rowContent]}
       onPress={onPress}
     >
-      <Card.Content style={styles.rowContent}>
-        {icon ? <IconBubble icon={icon} tone={tone} /> : null}
-        <View style={styles.rowBody}>{children}</View>
-        {right}
-      </Card.Content>
-    </Card>
+      {icon ? <IconBubble icon={icon} tone={tone} /> : null}
+      <View style={styles.rowBody}>{children}</View>
+      {right}
+    </Pressable>
   );
 }
 
@@ -463,8 +579,33 @@ export function QtyStepper({
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.surface, borderColor: colors.border },
-  sectionContent: { gap: spacing.md },
+  segments: {
+    flexDirection: 'row',
+    padding: spacing.xs,
+    borderRadius: radius.md,
+    backgroundColor: colors.border,
+  },
+  segment: {
+    flex: 1,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+    borderRadius: radius.sm,
+  },
+  segmentSelected: { backgroundColor: colors.surface },
+  segmentLabel: { fontWeight: '600', color: colors.textSecondary },
+  segmentLabelSelected: { fontWeight: '700', color: colors.primary },
+  linkTitle: { fontWeight: '700', color: colors.text },
+  sellButton: { borderRadius: radius.md },
+  sellButtonContent: { minHeight: 54, paddingHorizontal: spacing.sm },
+  sellButtonLabel: { fontSize: 17, lineHeight: 24, fontWeight: '800' },
+  card: {
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    overflow: 'hidden',
+  },
+  sectionContent: { padding: spacing.lg, gap: spacing.md },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -531,10 +672,8 @@ const styles = StyleSheet.create({
   stateTitle: { fontWeight: '700', textAlign: 'center' },
   stateMessage: { textAlign: 'center', color: colors.textMuted },
   search: {
-    height: 48,
+    height: 50,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
     backgroundColor: colors.surface,
   },
   searchInput: { minHeight: 0, height: 46, fontSize: 15 },
@@ -571,7 +710,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.surfaceMuted,
   },
-  stepperButton: { margin: 2 },
+  stepperButton: { margin: 0, width: 44, height: 44 },
   stepperText: {
     minWidth: 26,
     textAlign: 'center',
