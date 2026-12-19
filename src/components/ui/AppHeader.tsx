@@ -60,5 +60,5 @@ const styles = StyleSheet.create({
   header: {
     backgroundColor: colors.background,
   },
-  title: { fontWeight: '800', fontSize: 22, color: colors.text },
+  title: { fontWeight: '800', fontSize: 18, color: colors.text },
 });

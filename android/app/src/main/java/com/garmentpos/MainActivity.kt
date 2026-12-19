@@ -1,5 +1,6 @@
 package com.garmentpos
 
+import android.content.Context
 import android.os.Bundle
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
@@ -7,6 +8,10 @@ import com.facebook.react.defaults.DefaultReactActivityDelegate
 import com.swmansion.rnscreens.fragment.restoration.RNScreensFragmentFactory
 
 class MainActivity : ReactActivity() {
+
+  override fun attachBaseContext(newBase: Context) {
+    super.attachBaseContext(newBase.withCappedFontScale())
+  }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     supportFragmentManager.fragmentFactory = RNScreensFragmentFactory()

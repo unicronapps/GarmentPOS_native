@@ -281,35 +281,16 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
           .children,
       ).toBe(2);
 
-      // Open the customer sheet
-      await ReactTestRenderer.act(async () => {
-        await tree.root
-          .findByProps({ testID: 'bill-customer-button' })
-          .props.onPress();
-      });
-
       // Lookup existing customer -> shows Ramesh Kumar
       await ReactTestRenderer.act(async () => {
         tree.root
           .findByProps({ testID: 'bill-customer-phone-input' })
           .props.onChangeText('9876543210');
       });
-      await ReactTestRenderer.act(async () => {
-        await tree.root
-          .findByProps({ testID: 'bill-customer-lookup-button' })
-          .props.onPress();
-      });
-
       expect(
         tree.root.findByProps({ testID: 'bill-existing-customer-name' }).props
           .children,
       ).toBe('Ramesh Kumar');
-
-      await ReactTestRenderer.act(async () => {
-        await tree.root
-          .findByProps({ testID: 'bill-charge-button' })
-          .props.onPress();
-      });
 
       // Redeem 4 points -> total 396
       await ReactTestRenderer.act(async () => {
@@ -388,26 +369,14 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
           .props.onPress();
       });
 
-      await ReactTestRenderer.act(async () => {
-        await tree.root
-          .findByProps({ testID: 'bill-customer-button' })
-          .props.onPress();
-      });
-
       // Lookup unknown phone -> prompts for new customer name
       await ReactTestRenderer.act(async () => {
         tree.root
           .findByProps({ testID: 'bill-customer-phone-input' })
           .props.onChangeText('9111222333');
       });
-      await ReactTestRenderer.act(async () => {
-        await tree.root
-          .findByProps({ testID: 'bill-customer-lookup-button' })
-          .props.onPress();
-      });
-
       expect(
-        tree.root.findByProps({ testID: 'bill-new-customer-form' }),
+        tree.root.findByProps({ testID: 'bill-customer-name-input' }),
       ).toBeTruthy();
 
       await ReactTestRenderer.act(async () => {
@@ -415,23 +384,6 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
           .findByProps({ testID: 'bill-customer-name-input' })
           .props.onChangeText('Anita Sharma');
       });
-      await ReactTestRenderer.act(async () => {
-        await tree.root
-          .findByProps({ testID: 'bill-create-customer-button' })
-          .props.onPress();
-      });
-
-      expect(
-        tree.root.findByProps({ testID: 'bill-existing-customer-name' }).props
-          .children,
-      ).toBe('Anita Sharma');
-
-      await ReactTestRenderer.act(async () => {
-        await tree.root
-          .findByProps({ testID: 'bill-charge-button' })
-          .props.onPress();
-      });
-
       // Switch payment to UPI and checkout
       await ReactTestRenderer.act(async () => {
         tree.root.findByProps({ testID: 'payment-method-upi' }).props.onPress();
@@ -503,6 +455,15 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
         ]),
       );
 
+      // The camera waits for the screen animation to finish
+      expect(
+        tree.root.findAllByProps({ testID: 'bill-camera-scanner' }),
+      ).toHaveLength(0);
+      await ReactTestRenderer.act(async () => {
+        (navigation.addListener as jest.Mock).mock.calls.find(
+          ([event]) => event === 'transitionEnd',
+        )[1]();
+      });
       const camera = tree.root.findByProps({ testID: 'bill-camera-scanner' });
       expect(camera.props.scanBarcode).toBe(true);
 
@@ -644,6 +605,9 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
   }
 
   test('adds an item by name search and works out cash change', async () => {
+    const playBeep = jest.fn();
+    const playSaleComplete = jest.fn();
+    NativeModules.ScanFeedback = { playBeep, playSaleComplete };
     const nav = createMockNav();
     const tree = await renderWithSearchedItem(nav);
     const find = (testID: string) => tree.root.findByProps({ testID });
@@ -651,10 +615,8 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
     try {
       expect(find(`cart-qty-${VARIANT_ID}`).props.children).toBe(1);
       expect(find('bill-barcode-input').props.value).toBe('');
-
-      await ReactTestRenderer.act(async () => {
-        find('bill-charge-button').props.onPress();
-      });
+      expect(playBeep).toHaveBeenCalledWith(false);
+      expect(playSaleComplete).not.toHaveBeenCalled();
 
       // Less than the total cannot be confirmed
       await ReactTestRenderer.act(async () => {
@@ -678,6 +640,7 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
         'BillSuccess',
         expect.objectContaining({ changeDue: 300 }),
       );
+      expect(playSaleComplete).toHaveBeenCalledTimes(1);
     } finally {
       await ReactTestRenderer.act(async () => {
         tree.unmount();
@@ -712,9 +675,6 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
 
     try {
       await ReactTestRenderer.act(async () => {
-        find('bill-charge-button').props.onPress();
-      });
-      await ReactTestRenderer.act(async () => {
         find('payment-method-upi').props.onPress();
       });
       await ReactTestRenderer.act(async () => {
@@ -741,6 +701,98 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
         tree.unmount();
       });
     }
+  }, 15000);
+
+  test('cash given is forgotten when the bill changes', async () => {
+    const tree = await renderWithSearchedItem(createMockNav());
+    const find = (testID: string) => tree.root.findByProps({ testID });
+    try {
+      await ReactTestRenderer.act(async () => {
+        find('cash-quick-500').props.onPress();
+      });
+      expect(find('cash-change').props.children).toBe('Give ₹300 change');
+      await ReactTestRenderer.act(async () => {
+        find(`cart-inc-${VARIANT_ID}`).props.onPress();
+      });
+      expect(find('bill-total').props.children).toBe('₹400');
+      expect(find('cash-received-input').props.value).toBe('');
+      expect(tree.root.findAllByProps({ testID: 'cash-change' })).toHaveLength(
+        0,
+      );
+    } finally {
+      await ReactTestRenderer.act(async () => {
+        tree.unmount();
+      });
+    }
+  }, 15000);
+
+  test('half a phone number stops the bill and saves no customer', async () => {
+    const playSaleComplete = jest.fn();
+    NativeModules.ScanFeedback = { playSaleComplete };
+    const tree = await renderWithSearchedItem(createMockNav());
+    const find = (testID: string) => tree.root.findByProps({ testID });
+    try {
+      await ReactTestRenderer.act(async () => {
+        find('bill-customer-phone-input').props.onChangeText('98765');
+      });
+      await ReactTestRenderer.act(async () => {
+        await find('bill-checkout-button').props.onPress();
+      });
+      expect(find('bill-submit-error')).toBeTruthy();
+      expect(playSaleComplete).not.toHaveBeenCalled();
+      const posts = (globalThis.fetch as jest.Mock).mock.calls.filter(
+        ([, init]) => init?.method === 'POST',
+      );
+      expect(posts).toHaveLength(0);
+    } finally {
+      await ReactTestRenderer.act(async () => {
+        tree.unmount();
+      });
+    }
+  }, 15000);
+
+  test('the bill after a sale opens without downloading products again', async () => {
+    const first = await renderWithSearchedItem(createMockNav());
+    await ReactTestRenderer.act(async () => {
+      await first.root
+        .findByProps({ testID: 'bill-checkout-button' })
+        .props.onPress();
+    });
+    await ReactTestRenderer.act(async () => {
+      first.unmount();
+    });
+    const productCalls = () =>
+      (globalThis.fetch as jest.Mock).mock.calls.filter(([url]) =>
+        url.includes('/products'),
+      ).length;
+    const before = productCalls();
+
+    const second = await renderWithSearchedItem(createMockNav());
+    expect(productCalls()).toBe(before);
+    await ReactTestRenderer.act(async () => {
+      second.unmount();
+    });
+  }, 15000);
+
+  test('typing and quantity taps do not redraw the camera', async () => {
+    const tree = await renderWithSearchedItem(createMockNav());
+    const camera = () =>
+      tree.root.findByProps({ testID: 'bill-camera-scanner-container' }).props;
+    const before = camera();
+    await ReactTestRenderer.act(async () => {
+      tree.root
+        .findByProps({ testID: `cart-inc-${VARIANT_ID}` })
+        .props.onPress();
+    });
+    await ReactTestRenderer.act(async () => {
+      tree.root
+        .findByProps({ testID: 'bill-discount-input' })
+        .props.onChangeText('5');
+    });
+    expect(camera()).toBe(before);
+    await ReactTestRenderer.act(async () => {
+      tree.unmount();
+    });
   }, 15000);
 
   test('asks before discarding a bill that has items', async () => {

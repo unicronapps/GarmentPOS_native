@@ -18,6 +18,7 @@ import { CustomerDetailsScreen } from '../screens/CustomerDetailsScreen';
 import { BrandsAndCategoriesScreen } from '../screens/BrandsAndCategoriesScreen';
 import { SearchByBarcodeScreen } from '../screens/SearchByBarcodeScreen';
 import { BarcodeVariantDetailsScreen } from '../screens/BarcodeVariantDetailsScreen';
+import { PrintersScreen } from '../screens/PrintersScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { AuthScreen } from '../screens/AuthScreen';
 import { useAuth } from '../context/AuthContext';
@@ -51,6 +52,7 @@ export function RootNavigator() {
             options={{ headerShown: false }}
           />
           <Stack.Screen name="Settings" component={SettingsScreen} />
+          <Stack.Screen name="Printers" component={PrintersScreen} />
           <Stack.Screen name="Details" component={DetailsScreen} />
           <Stack.Screen
             name="AddProduct"

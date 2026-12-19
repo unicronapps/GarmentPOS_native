@@ -531,10 +531,6 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
       ).toBe('₹0');
 
       await ReactTestRenderer.act(async () => {
-        await billTree.root.findByProps({ testID: 'bill-charge-button' }).props.onPress();
-      });
-
-      await ReactTestRenderer.act(async () => {
         await billTree.root
           .findByProps({ testID: 'bill-checkout-button' })
           .props.onPress();

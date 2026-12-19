@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Button, Divider, Text } from 'react-native-paper';
@@ -12,6 +18,7 @@ import {
   StateView,
 } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
+import { usePrintBill } from '../hooks/usePrintBill';
 import { RootStackParamList } from '../navigation/types';
 import { fetchCustomerById } from '../services/customerService';
 import { fetchReturns } from '../services/returnsService';
@@ -21,10 +28,7 @@ import { layout } from '../theme/layout';
 import { CustomerRecord, ReturnRecord, SaleRecord } from '../types/billing';
 import { notifyError } from '../utils/feedback';
 import { formatDate, formatMoney } from '../utils/format';
-import {
-  sendBillViaWhatsApp,
-  VariantLabelInfo,
-} from '../utils/whatsappBill';
+import { sendBillViaWhatsApp, VariantLabelInfo } from '../utils/whatsappBill';
 import {
   resolveReturnAmount,
   resolveReturnMethod,
@@ -65,6 +69,9 @@ export function BillDetailsScreen({ navigation, route }: Props) {
   const [notFound, setNotFound] = useState(false);
   const [pastReturns, setPastReturns] = useState<ReturnRecord[]>([]);
   const [isSendingWhatsApp, setIsSendingWhatsApp] = useState(false);
+  const { isPrinting, print } = usePrintBill(() =>
+    navigation.navigate('Printers'),
+  );
 
   const requestSeqRef = useRef(0);
   const hasFocusedOnceRef = useRef(false);
@@ -410,7 +417,24 @@ export function BillDetailsScreen({ navigation, route }: Props) {
           </Section>
         ) : null}
 
-        {/* WhatsApp, Return/Exchange & New Bill Actions */}
+        {/* Print, WhatsApp, Return/Exchange & New Bill Actions */}
+        <Button
+          testID="print-bill-button"
+          mode="contained"
+          icon="printer-outline"
+          contentStyle={styles.buttonContent}
+          loading={isPrinting}
+          disabled={isPrinting}
+          onPress={() =>
+            print({
+              sale,
+              customer,
+              variantLabels: Object.fromEntries(variantMap),
+            })
+          }
+        >
+          {isPrinting ? 'Printing...' : 'Print bill'}
+        </Button>
         <Button
           testID="send-whatsapp-button"
           mode="contained"

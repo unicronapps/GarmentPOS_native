@@ -301,6 +301,7 @@ export function AddProductScreen({ navigation }: Props) {
       });
 
       let printSummary = '';
+      let printFailure: string | null = null;
       if (shouldPrint) {
         const defaultCopies: Record<string, number> = {};
         const printableLabels: PrintableVariantLabel[] = saved.variants.map(
@@ -318,17 +319,29 @@ export function AddProductScreen({ navigation }: Props) {
             };
           },
         );
-        const printResult = await printLabels(printableLabels, defaultCopies);
-        printSummary = printResult.queued
-          ? ` Queued ${printResult.totalLabels} label(s) for printing.`
-          : ' No labels queued (all quantities are 0).';
+        // The product is already saved, so a printer problem is not a save error
+        try {
+          const printResult = await printLabels(printableLabels, defaultCopies);
+          printSummary = printResult.queued
+            ? ` ${printResult.totalLabels} label(s) sent to printer.`
+            : ' No labels printed (all quantities are 0).';
+        } catch (error) {
+          printFailure =
+            error instanceof Error
+              ? error.message
+              : 'The printer could not be used.';
+        }
       }
 
       allowLeaveRef.current = true;
-      notifySuccess(
-        'Product Saved',
-        `${saved.product.name} saved with ${saved.variants.length} variant(s).${printSummary}`,
-      );
+      if (printFailure) {
+        notifyError('Product saved, labels not printed', printFailure);
+      } else {
+        notifySuccess(
+          'Product Saved',
+          `${saved.product.name} saved with ${saved.variants.length} variant(s).${printSummary}`,
+        );
+      }
       if (navigation.canGoBack()) {
         navigation.goBack();
       }

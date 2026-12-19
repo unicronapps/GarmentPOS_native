@@ -7,15 +7,16 @@ import { BillCartItem, CreateSaleRequest, SaleRecord } from '../types/billing';
 import { buildApiHeaders, extractApiErrorMessage } from './apiHelpers';
 import { VariantLabelInfo } from '../utils/whatsappBill';
 import {
-  clearStoreDetailsCache,
+  applySaleToStoreDetailsCache,
   fetchStoreProductDetails,
 } from './productService';
 
 export async function loadStoreBarcodeIndex(
   storeId?: string | null,
   accessToken?: string | null,
+  fresh = false,
 ): Promise<Map<string, Omit<BillCartItem, 'qty'>>> {
-  const details = await fetchStoreProductDetails(storeId, accessToken, true);
+  const details = await fetchStoreProductDetails(storeId, accessToken, fresh);
 
   const index = new Map<string, Omit<BillCartItem, 'qty'>>();
   for (const detail of details) {
@@ -87,7 +88,7 @@ export async function createSale(
     throw new Error(await extractApiErrorMessage(response));
   }
 
-  clearStoreDetailsCache();
+  applySaleToStoreDetailsCache(payload.items);
   return (await response.json()) as SaleRecord;
 }
 

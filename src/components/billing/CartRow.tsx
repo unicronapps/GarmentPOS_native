@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { IconButton, Text } from 'react-native-paper';
 import { colors, spacing } from '../../theme';
@@ -15,13 +15,17 @@ interface CartRowProps {
   onRemove: (variantId: string) => void;
 }
 
-export function CartRow({ item, onAdjustQty, onRemove }: CartRowProps) {
+export const CartRow = memo(function CartRowView({
+  item,
+  onAdjustQty,
+  onRemove,
+}: CartRowProps) {
   const overStock = item.qty > item.stockQty;
   return (
     <View testID={`cart-item-${item.variantId}`} style={styles.row}>
       <View style={layout.rowTop}>
         <View style={styles.details}>
-          <Text variant="titleMedium" numberOfLines={2} style={layout.bold}>
+          <Text variant="titleSmall" numberOfLines={2} style={layout.bold}>
             {item.productName}
           </Text>
           <VariantLine colour={item.colour} size={item.size} />
@@ -49,7 +53,7 @@ export function CartRow({ item, onAdjustQty, onRemove }: CartRowProps) {
           onIncrement={() => onAdjustQty(item.variantId, 1)}
         />
         <View style={styles.price}>
-          <Text variant="titleLarge" style={styles.lineTotal}>
+          <Text variant="titleMedium" style={styles.lineTotal}>
             {formatMoney(item.unitPrice * item.qty)}
           </Text>
           {item.qty > 1 ? (
@@ -66,14 +70,14 @@ export function CartRow({ item, onAdjustQty, onRemove }: CartRowProps) {
       ) : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   row: {
-    gap: spacing.sm,
-    padding: spacing.lg,
-    paddingTop: spacing.md,
-    paddingRight: spacing.md,
+    gap: spacing.xs,
+    padding: spacing.md,
+    paddingTop: spacing.xs,
+    paddingRight: spacing.sm,
   },
   details: { flex: 1, gap: 2, paddingTop: 6 },
   remove: { margin: 0, width: 44, height: 44 },

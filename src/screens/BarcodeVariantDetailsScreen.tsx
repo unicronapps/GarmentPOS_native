@@ -1,18 +1,17 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Button, Icon, Text } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { isRenderableUri } from '../utils/stock';
+import { PrintLabelsForm } from '../components/printing/PrintLabelsForm';
 import { VariantOtherBarcodesSection } from '../components/product/VariantOtherBarcodesSection';
 import { InfoRow, Pill, Section, StateView, StatTile } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
 import { useProduct } from '../hooks/useProduct';
 import { RootStackParamList } from '../navigation/types';
-import { printLabels } from '../services/labelPrinterService';
 import { colors, radius } from '../theme';
 import { layout } from '../theme/layout';
-import { notifyError, notifySuccess } from '../utils/feedback';
 import { formatPrice } from '../utils/format';
 
 type Props = NativeStackScreenProps<
@@ -24,7 +23,6 @@ export function BarcodeVariantDetailsScreen({ navigation, route }: Props) {
   const { productId, variantId, initialVariant } = route.params;
   const { accessToken } = useAuth();
   const { product, loading, error, notFound, refetch } = useProduct(productId);
-  const [isPrinting, setIsPrinting] = useState(false);
 
   const variantInfo = useMemo(() => {
     const fetchedVariant =
@@ -106,41 +104,6 @@ export function BarcodeVariantDetailsScreen({ navigation, route }: Props) {
     return initialVariant?.image_url ?? null;
   }, [variantInfo, product, initialVariant]);
 
-  const handlePrintLabel = async () => {
-    if (!variantInfo || isPrinting) {
-      return;
-    }
-    setIsPrinting(true);
-    try {
-      const copies = Math.max(1, variantInfo.stockQty);
-      const res = await printLabels(
-        [
-          {
-            variantId: variantInfo.id,
-            productName: variantInfo.productName,
-            size: variantInfo.size,
-            colour: variantInfo.colour,
-            barcode: variantInfo.barcode,
-            sellingPrice: variantInfo.sellingPrice,
-            quantity: copies,
-          },
-        ],
-        { [variantInfo.id]: copies },
-      );
-      notifySuccess(
-        'Print Queued',
-        `Queued ${res.totalLabels} label(s) for ${variantInfo.colour} / ${variantInfo.size} (${variantInfo.barcode}).`,
-      );
-    } catch (err) {
-      notifyError(
-        'Print Failed',
-        err instanceof Error ? err.message : 'Unable to print labels.',
-      );
-    } finally {
-      setIsPrinting(false);
-    }
-  };
-
   if (loading && !variantInfo) {
     return (
       <StateView
@@ -184,17 +147,17 @@ export function BarcodeVariantDetailsScreen({ navigation, route }: Props) {
   const statusLabel = !variantInfo.isActive
     ? 'Inactive'
     : isOut
-      ? '✕ Out of Stock'
-      : isLow
-        ? '⚠ Low Stock'
-        : 'In Stock';
+    ? '✕ Out of Stock'
+    : isLow
+    ? '⚠ Low Stock'
+    : 'In Stock';
   const statusTone = !variantInfo.isActive
     ? 'neutral'
     : isOut
-      ? 'danger'
-      : isLow
-        ? 'warning'
-        : 'success';
+    ? 'danger'
+    : isLow
+    ? 'warning'
+    : 'success';
 
   return (
     <SafeAreaView style={layout.screen} edges={['bottom']}>
@@ -288,36 +251,34 @@ export function BarcodeVariantDetailsScreen({ navigation, route }: Props) {
             ) : null}
           </View>
 
-          <View style={layout.row}>
-            <Button
-              testID="scanned-variant-movements-button"
-              mode="outlined"
-              icon="history"
-              compact
-              style={layout.flex}
-              onPress={() =>
-                navigation.navigate('StockMovements', {
-                  productId,
-                  productName: variantInfo.productName,
-                  variantId: variantInfo.id,
-                })
-              }
-            >
-              Stock History
-            </Button>
-            <Button
-              testID="scanned-variant-print-button"
-              mode="contained-tonal"
-              icon="printer-outline"
-              compact
-              style={layout.flex}
-              loading={isPrinting}
-              disabled={isPrinting}
-              onPress={handlePrintLabel}
-            >
-              {isPrinting ? 'Printing...' : 'Print Label'}
-            </Button>
-          </View>
+          <PrintLabelsForm
+            key={variantInfo.id}
+            buttonTestID="scanned-variant-print-button"
+            label={{
+              variantId: variantInfo.id,
+              productName: variantInfo.productName,
+              size: variantInfo.size,
+              colour: variantInfo.colour,
+              barcode: variantInfo.barcode,
+              sellingPrice: variantInfo.sellingPrice,
+              quantity: variantInfo.stockQty,
+            }}
+            onOpenPrinters={() => navigation.navigate('Printers')}
+          />
+          <Button
+            testID="scanned-variant-movements-button"
+            mode="outlined"
+            icon="history"
+            onPress={() =>
+              navigation.navigate('StockMovements', {
+                productId,
+                productName: variantInfo.productName,
+                variantId: variantInfo.id,
+              })
+            }
+          >
+            Stock History
+          </Button>
 
           <VariantOtherBarcodesSection
             variantId={variantInfo.id}

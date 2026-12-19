@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Linking,
   PermissionsAndroid,
@@ -41,7 +41,8 @@ const ALLOWED_BARCODE_TYPES: CodeFormat[] = [
   'qr',
 ];
 
-export function BarcodeScannerPanel({
+/** Memoised: redrawing the camera on every tap would slow billing down. */
+export const BarcodeScannerPanel = memo(function BarcodeScannerPanelView({
   height,
   isActive = true,
   showCloseButton = true,
@@ -179,7 +180,10 @@ export function BarcodeScannerPanel({
           </View>
         </View>
       ) : cameraError ? (
-        <View style={styles.centerState} testID={`${testIDPrefix}-camera-error`}>
+        <View
+          style={styles.centerState}
+          testID={`${testIDPrefix}-camera-error`}
+        >
           <Icon source="camera-off-outline" size={36} color="#FFFFFF" />
           <Text variant="titleMedium" style={styles.stateTitle}>
             Camera Unavailable
@@ -196,7 +200,7 @@ export function BarcodeScannerPanel({
         >
           <ActivityIndicator color="#FFFFFF" />
           <Text variant="bodyMedium" style={styles.stateText}>
-            Resuming camera...
+            Starting camera...
           </Text>
         </View>
       ) : (
@@ -230,9 +234,7 @@ export function BarcodeScannerPanel({
             <IconButton
               testID={`${testIDPrefix}-camera-torch-button`}
               icon={torchOn ? 'flashlight' : 'flashlight-off'}
-              accessibilityLabel={
-                torchOn ? 'Turn flash off' : 'Turn flash on'
-              }
+              accessibilityLabel={torchOn ? 'Turn flash off' : 'Turn flash on'}
               iconColor={torchOn ? colors.text : '#FFFFFF'}
               containerColor={torchOn ? '#FDE68A' : colors.scannerOverlay}
               style={styles.overlayButton}
@@ -280,7 +282,7 @@ export function BarcodeScannerPanel({
       )}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

@@ -22,7 +22,6 @@ import { RootStackParamList } from '../navigation/types';
 import { useAuth } from '../context/AuthContext';
 import { useProduct } from '../hooks/useProduct';
 import { deleteProduct } from '../services/productService';
-import { printLabels } from '../services/labelPrinterService';
 import { colors, radius, Tone, tones } from '../theme';
 import { layout } from '../theme/layout';
 import { ProductVariantDetail } from '../types/product';
@@ -31,6 +30,7 @@ import { formatPrice } from '../utils/format';
 import { isRenderableUri } from '../utils/stock';
 import { swatchColor } from '../utils/swatch';
 import { getVariantCellKey } from '../utils/variantGrid';
+import { PrintLabelsForm } from '../components/printing/PrintLabelsForm';
 import { VariantOtherBarcodesSection } from '../components/product/VariantOtherBarcodesSection';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProductDetails'>;
@@ -64,7 +64,6 @@ export function ProductDetailsScreen({ navigation, route }: Props) {
   const [selectedColour, setSelectedColour] = useState<string>('');
   const [selectedVariant, setSelectedVariant] =
     useState<ProductVariantDetail | null>(null);
-  const [isPrinting, setIsPrinting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
   const hasMountedFocusRef = useRef(false);
@@ -143,8 +142,7 @@ export function ProductDetailsScreen({ navigation, route }: Props) {
     if (!selectedColour || !stillExists) {
       const withImage = colours.find(c =>
         product.product_images.some(
-          img =>
-            img.colour.trim().toLowerCase() === c.trim().toLowerCase(),
+          img => img.colour.trim().toLowerCase() === c.trim().toLowerCase(),
         ),
       );
       setSelectedColour(withImage ?? colours[0]);
@@ -161,42 +159,6 @@ export function ProductDetailsScreen({ navigation, route }: Props) {
     );
     return match?.image_uri ?? null;
   }, [product, selectedColour]);
-
-  const handlePrintVariantLabel = async (variant: ProductVariantDetail) => {
-    if (!product || isPrinting) {
-      return;
-    }
-    setIsPrinting(true);
-    try {
-      const copies = Math.max(1, variant.stock_qty);
-      const result = await printLabels(
-        [
-          {
-            variantId: variant.id,
-            productName: product.product.name,
-            size: variant.size,
-            colour: variant.colour,
-            barcode: variant.barcode,
-            sellingPrice: variant.selling_price,
-            quantity: copies,
-          },
-        ],
-        { [variant.id]: copies },
-      );
-
-      notifySuccess(
-        'Label Queued',
-        `Queued ${result.totalLabels} label(s) for ${variant.colour} / ${variant.size} (${variant.barcode}).`,
-      );
-    } catch (err) {
-      notifyError(
-        'Print Failed',
-        err instanceof Error ? err.message : 'Unable to print labels.',
-      );
-    } finally {
-      setIsPrinting(false);
-    }
-  };
 
   const handleDeleteProduct = () => {
     if (!product || isDeleting) {
@@ -556,34 +518,22 @@ export function ProductDetailsScreen({ navigation, route }: Props) {
         scrollable
         footer={
           selectedVariant ? (
-            <>
-              <Button
-                testID="modal-variant-movements-button"
-                mode="outlined"
-                icon="history"
-                onPress={() => {
-                  const variantId = selectedVariant.id;
-                  setSelectedVariant(null);
-                  navigation.navigate('StockMovements', {
-                    productId: product.product.id,
-                    productName: product.product.name,
-                    variantId,
-                  });
-                }}
-              >
-                History
-              </Button>
-              <Button
-                testID="print-variant-label-button"
-                mode="contained"
-                icon="printer-outline"
-                loading={isPrinting}
-                disabled={isPrinting}
-                onPress={() => handlePrintVariantLabel(selectedVariant)}
-              >
-                {isPrinting ? 'Printing...' : 'Print label'}
-              </Button>
-            </>
+            <Button
+              testID="modal-variant-movements-button"
+              mode="outlined"
+              icon="history"
+              onPress={() => {
+                const variantId = selectedVariant.id;
+                setSelectedVariant(null);
+                navigation.navigate('StockMovements', {
+                  productId: product.product.id,
+                  productName: product.product.name,
+                  variantId,
+                });
+              }}
+            >
+              History
+            </Button>
           ) : null
         }
       >
@@ -606,6 +556,24 @@ export function ProductDetailsScreen({ navigation, route }: Props) {
                 {formatPrice(selectedVariant.mrp)}
               </InfoRow>
             </View>
+
+            <PrintLabelsForm
+              key={selectedVariant.id}
+              buttonTestID="print-variant-label-button"
+              label={{
+                variantId: selectedVariant.id,
+                productName: product.product.name,
+                size: selectedVariant.size,
+                colour: selectedVariant.colour,
+                barcode: selectedVariant.barcode,
+                sellingPrice: selectedVariant.selling_price,
+                quantity: selectedVariant.stock_qty,
+              }}
+              onOpenPrinters={() => {
+                setSelectedVariant(null);
+                navigation.navigate('Printers');
+              }}
+            />
 
             <VariantOtherBarcodesSection
               variantId={selectedVariant.id}

@@ -89,9 +89,32 @@ export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 };
 
 export const radius = { sm: 10, md: 14, lg: 20, pill: 999 };
 
+/** Compact sizes: Material's defaults are too large for a counter screen. */
+function textSize(fontSize: number, lineHeight: number) {
+  return { fontFamily, fontSize, lineHeight, letterSpacing: 0 };
+}
+
+const typeScale = {
+  displayLarge: textSize(34, 42),
+  displayMedium: textSize(30, 38),
+  displaySmall: textSize(26, 34),
+  headlineLarge: textSize(24, 32),
+  headlineMedium: textSize(22, 28),
+  headlineSmall: textSize(19, 26),
+  titleLarge: textSize(17, 24),
+  titleMedium: textSize(15, 22),
+  titleSmall: textSize(13, 18),
+  bodyLarge: textSize(14, 20),
+  bodyMedium: textSize(13, 18),
+  bodySmall: textSize(12, 16),
+  labelLarge: textSize(13, 18),
+  labelMedium: textSize(11, 16),
+  labelSmall: textSize(10, 14),
+};
+
 export const paperTheme: MD3Theme = {
   ...MD3LightTheme,
-  fonts: configureFonts({ config: { fontFamily } }),
+  fonts: configureFonts({ config: typeScale }),
   colors: {
     ...MD3LightTheme.colors,
     primary: colors.primary,

@@ -18,6 +18,7 @@ interface KeyboardScreenProps {
   footer?: React.ReactNode;
   /** Dialogs, rendered outside the scroll area. */
   modals?: React.ReactNode;
+  scrollRef?: React.Ref<React.ComponentRef<typeof ScrollView>>;
   children: React.ReactNode;
 }
 
@@ -26,6 +27,7 @@ export function KeyboardScreen({
   top,
   footer,
   modals,
+  scrollRef,
   children,
 }: KeyboardScreenProps) {
   const headerOffset = useHeaderOffset();
@@ -38,6 +40,7 @@ export function KeyboardScreen({
         keyboardVerticalOffset={headerOffset}
       >
         <ScrollView
+          ref={scrollRef}
           style={layout.flex}
           contentContainerStyle={layout.scrollContent}
           keyboardShouldPersistTaps="handled"

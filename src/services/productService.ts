@@ -194,6 +194,40 @@ export function clearStoreDetailsCache(): void {
 }
 
 /**
+ * Takes sold pieces off the shared list, so the next bill can open at once
+ * instead of downloading every product again.
+ */
+export function applySaleToStoreDetailsCache(
+  items: Array<{ variant_id: string; qty: number }>,
+): void {
+  if (!storeDetailsCache) {
+    return;
+  }
+  const soldById = new Map<string, number>();
+  for (const item of items) {
+    soldById.set(
+      item.variant_id,
+      (soldById.get(item.variant_id) ?? 0) + item.qty,
+    );
+  }
+  const details = storeDetailsCache.details.then(list =>
+    list.map(detail =>
+      detail.variants.some(variant => soldById.has(variant.id))
+        ? {
+            ...detail,
+            variants: detail.variants.map(variant => ({
+              ...variant,
+              stock_qty: variant.stock_qty - (soldById.get(variant.id) ?? 0),
+            })),
+          }
+        : detail,
+    ),
+  );
+  details.catch(() => {});
+  storeDetailsCache = { ...storeDetailsCache, details };
+}
+
+/**
  * Every product with its variants. The API only returns these one product at a
  * time, so the result is shared for a few minutes unless `fresh` is set.
  */

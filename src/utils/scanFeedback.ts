@@ -3,14 +3,17 @@ import Toast from 'react-native-toast-message';
 
 interface ScanFeedbackNativeModule {
   playBeep?: (isError: boolean) => void;
+  playSaleComplete?: () => void;
 }
 
-function playScanBeep(isError: boolean): void {
+function playSound(play: (module: ScanFeedbackNativeModule) => void): void {
   try {
     const nativeModule = NativeModules.ScanFeedback as
       | ScanFeedbackNativeModule
       | undefined;
-    nativeModule?.playBeep?.(isError);
+    if (nativeModule) {
+      play(nativeModule);
+    }
   } catch {
     // Ignore native audio issues so scanning keeps working
   }
@@ -29,8 +32,14 @@ function triggerScanVibration(isError: boolean): void {
 }
 
 export function playScanFeedback(isError: boolean): void {
-  playScanBeep(isError);
+  playSound(module => module.playBeep?.(isError));
   triggerScanVibration(isError);
+}
+
+/** Cash register sound for a bill that has been saved. */
+export function playSaleFeedback(): void {
+  playSound(module => module.playSaleComplete?.());
+  triggerScanVibration(false);
 }
 
 export function notifyScanSuccess(item: {

@@ -1,9 +1,5 @@
 import { NavigatorScreenParams } from '@react-navigation/native';
-import {
-  CustomerRecord,
-  ReturnRecord,
-  SaleRecord,
-} from '../types/billing';
+import { CustomerRecord, ReturnRecord, SaleRecord } from '../types/billing';
 import { VariantLabelInfo } from '../utils/whatsappBill';
 import { ApiVariantByBarcodeResponse } from '../types/product';
 
@@ -19,6 +15,7 @@ export type RootStackParamList = {
   Auth: undefined;
   MainTabs: NavigatorScreenParams<MainTabParamList>;
   Settings: undefined;
+  Printers: undefined;
   Details: undefined;
   AddProduct: undefined;
   ProductDetails: { productId: string };

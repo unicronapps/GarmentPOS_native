@@ -78,6 +78,6 @@ export function FormField({
 }
 
 const styles = StyleSheet.create({
-  input: { backgroundColor: colors.surface, fontSize: 15 },
+  input: { backgroundColor: colors.surface, fontSize: 14 },
   outline: { borderRadius: 10 },
 });

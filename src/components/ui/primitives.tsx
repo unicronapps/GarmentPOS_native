@@ -598,8 +598,8 @@ const styles = StyleSheet.create({
   segmentLabelSelected: { fontWeight: '700', color: colors.primary },
   linkTitle: { fontWeight: '700', color: colors.text },
   sellButton: { borderRadius: radius.md },
-  sellButtonContent: { minHeight: 54, paddingHorizontal: spacing.sm },
-  sellButtonLabel: { fontSize: 17, lineHeight: 24, fontWeight: '800' },
+  sellButtonContent: { minHeight: 50, paddingHorizontal: spacing.sm },
+  sellButtonLabel: { fontSize: 15, lineHeight: 20, fontWeight: '800' },
   card: {
     borderRadius: radius.lg,
     backgroundColor: colors.surface,
@@ -676,7 +676,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.surface,
   },
-  searchInput: { minHeight: 0, height: 46, fontSize: 15 },
+  searchInput: { minHeight: 0, height: 46, fontSize: 14 },
   chip: { backgroundColor: colors.surface, borderColor: colors.border },
   chipSelected: {
     backgroundColor: colors.primaryContainer,

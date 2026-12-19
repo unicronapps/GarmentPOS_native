@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { WhatsAppIcon } from '../components/common/WhatsAppIcon';
 import { Notice, SellButton } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
+import { usePrintBill } from '../hooks/usePrintBill';
 import { RootStackParamList } from '../navigation/types';
 import { colors, spacing } from '../theme';
 import { layout } from '../theme/layout';
@@ -19,11 +20,14 @@ function renderWhatsAppIcon({ size, color }: { size: number; color: string }) {
   return <WhatsAppIcon size={size} color={color} />;
 }
 
-/** Shown right after a sale: share the bill, then start the next one. */
+/** Shown right after a sale: print or share the bill, then start the next one. */
 export function BillSuccessScreen({ navigation, route }: Props) {
   const { sale, customer, variantLabels, changeDue = 0 } = route.params;
   const { tenant, store } = useAuth();
   const [isSending, setIsSending] = useState(false);
+  const { isPrinting, print } = usePrintBill(() =>
+    navigation.navigate('Printers'),
+  );
   const pointsEarned = Number(sale.points_earned ?? 0);
 
   const handleSendWhatsApp = async () => {
@@ -91,6 +95,18 @@ export function BillSuccessScreen({ navigation, route }: Props) {
       </ScrollView>
 
       <View style={styles.actions}>
+        <Button
+          testID="bill-success-print"
+          mode="contained"
+          icon="printer-outline"
+          contentStyle={styles.button}
+          style={styles.buttonShape}
+          loading={isPrinting}
+          disabled={isPrinting}
+          onPress={() => print({ sale, customer, variantLabels })}
+        >
+          {isPrinting ? 'Printing...' : 'Print bill'}
+        </Button>
         <Button
           testID="bill-success-whatsapp"
           mode="contained"

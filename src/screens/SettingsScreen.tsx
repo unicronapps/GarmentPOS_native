@@ -60,6 +60,21 @@ export function SettingsScreen({ navigation }: Props = {}) {
         {navigation ? (
           <View style={styles.group}>
             <Text variant="titleSmall" style={styles.groupTitle}>
+              Printing
+            </Text>
+            <LinkRow
+              testID="settings-printers-button"
+              icon="printer-outline"
+              title="Printers"
+              description="Bluetooth printers for bills and labels"
+              onPress={() => navigation.navigate('Printers')}
+            />
+          </View>
+        ) : null}
+
+        {navigation ? (
+          <View style={styles.group}>
+            <Text variant="titleSmall" style={styles.groupTitle}>
               Catalogue
             </Text>
             <LinkRow
