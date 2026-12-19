@@ -184,6 +184,8 @@ export interface ApiVariantByBarcodeResponse extends ApiProductVariantResponse {
   category?: string | null;
   brand?: string | null;
   gst_rate?: number | string;
+  image_url?: string | null;
+  images?: ApiProductImageResponse[];
 }
 
 export interface ApiProductImageResponse {
@@ -286,4 +288,12 @@ export interface VariantCellState {
   sellingPriceOverride: string;
   isExisting?: boolean;
   existingStockQty?: number;
+}
+
+export interface VariantOtherBarcodeRecord {
+  id: string;
+  store_id: string;
+  variant_id: string;
+  barcode: string;
+  created_at: string;
 }

@@ -22,6 +22,7 @@ import {
   findCustomerByExactPhone,
 } from '../services/customerService';
 import { createSale, loadStoreBarcodeIndex } from '../services/salesService';
+import { fetchVariantByBarcode } from '../services/productService';
 import {
   BillCartItem,
   CustomerRecord,
@@ -145,8 +146,33 @@ export function CreateBillScreen({ navigation, route }: Props) {
       try {
         let match = barcodeIndexRef.current.get(trimmed);
         if (!match) {
-          const freshIndex = await refreshBarcodeIndex();
-          match = freshIndex.get(trimmed);
+          const apiVariant = await fetchVariantByBarcode(
+            trimmed,
+            storeId,
+            accessToken,
+          ).catch(() => null);
+          if (
+            apiVariant &&
+            !Array.isArray(apiVariant) &&
+            apiVariant.id &&
+            apiVariant.is_active !== false
+          ) {
+            match = {
+              variantId: apiVariant.id,
+              productId: apiVariant.product_id ?? '',
+              productName: apiVariant.product_name,
+              size: apiVariant.size,
+              colour: apiVariant.colour,
+              barcode: apiVariant.barcode,
+              unitPrice: Number(apiVariant.selling_price ?? 0),
+              gstRate: Number(apiVariant.gst_rate ?? 0),
+              stockQty: Number(apiVariant.stock_qty ?? 0),
+            };
+            barcodeIndexRef.current.set(trimmed, match);
+          } else {
+            const freshIndex = await refreshBarcodeIndex();
+            match = freshIndex.get(trimmed);
+          }
         }
 
         if (!match) {
@@ -208,7 +234,7 @@ export function CreateBillScreen({ navigation, route }: Props) {
         }
       }
     },
-    [refreshBarcodeIndex],
+    [refreshBarcodeIndex, storeId, accessToken],
   );
 
   const handleAddBarcode = () => {

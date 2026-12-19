@@ -5,6 +5,7 @@ import {
   SaleRecord,
 } from '../types/billing';
 import { VariantLabelInfo } from '../utils/whatsappBill';
+import { ApiVariantByBarcodeResponse } from '../types/product';
 
 export type MainTabParamList = {
   Home: undefined;
@@ -54,4 +55,9 @@ export type RootStackParamList = {
   CustomerDetails: { customerId: string; customerName?: string };
   BrandsAndCategories: { initialTab?: 'categories' | 'brands' } | undefined;
   SearchByBarcode: undefined;
+  BarcodeVariantDetails: {
+    productId: string;
+    variantId: string;
+    initialVariant?: ApiVariantByBarcodeResponse;
+  };
 };

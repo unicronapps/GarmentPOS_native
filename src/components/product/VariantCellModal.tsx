@@ -4,17 +4,21 @@ import {
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Switch,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { VariantOtherBarcodesSection } from './VariantOtherBarcodesSection';
 
 interface VariantCellModalProps {
   visible: boolean;
   colour: string;
   size: string;
+  variantId?: string;
+  accessToken?: string | null;
   isExisting?: boolean;
   existingStockQty?: number;
   disabled: boolean;
@@ -34,6 +38,8 @@ export function VariantCellModal({
   visible,
   colour,
   size,
+  variantId,
+  accessToken,
   isExisting = false,
   existingStockQty = 0,
   disabled: initialDisabled,
@@ -97,7 +103,12 @@ export function VariantCellModal({
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <View style={styles.card}>
-          <Text style={styles.title}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.cardScrollContent}
+          >
+            <Text style={styles.title}>
             {colour} / {size}
           </Text>
           <Text style={styles.subtitle}>
@@ -172,28 +183,37 @@ export function VariantCellModal({
             />
           </View>
 
-          {error ? (
-            <Text testID="cell-modal-error" style={styles.errorText}>
-              {error}
-            </Text>
-          ) : null}
+            {error ? (
+              <Text testID="cell-modal-error" style={styles.errorText}>
+                {error}
+              </Text>
+            ) : null}
 
-          <View style={styles.actions}>
-            <Pressable
-              testID="cell-modal-cancel"
-              onPress={onClose}
-              style={styles.cancelButton}
-            >
-              <Text style={styles.cancelText}>Cancel</Text>
-            </Pressable>
-            <Pressable
-              testID="cell-modal-save"
-              onPress={handleSave}
-              style={styles.saveButton}
-            >
-              <Text style={styles.saveText}>Apply</Text>
-            </Pressable>
-          </View>
+            {isExisting && variantId ? (
+              <VariantOtherBarcodesSection
+                variantId={variantId}
+                accessToken={accessToken}
+                disabled={cellDisabled}
+              />
+            ) : null}
+
+            <View style={styles.actions}>
+              <Pressable
+                testID="cell-modal-cancel"
+                onPress={onClose}
+                style={styles.cancelButton}
+              >
+                <Text style={styles.cancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                testID="cell-modal-save"
+                onPress={handleSave}
+                style={styles.saveButton}
+              >
+                <Text style={styles.saveText}>Apply</Text>
+              </Pressable>
+            </View>
+          </ScrollView>
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -211,6 +231,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 20,
+    maxHeight: '85%',
+  },
+  cardScrollContent: {
     gap: 14,
   },
   title: {

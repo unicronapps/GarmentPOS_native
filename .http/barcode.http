@@ -30,7 +30,11 @@ Authorization: Bearer {{token}}
 #   "barcode": "1234567890123",
 #   "created_at": "2026-12-18T13:05:15.243Z"
 # }
-
+# RESPONSE ERROR if Duplicate Barcode
+# {
+#   "error": "This barcode is already used by Test product 1 (size S, colour Black) as another other-barcode",
+#   "variant_id": "651eb611-b7fe-4845-bd46-579c69826255"
+# }
 ### Update an other barcode
 PUT {{baseUrl}}/products/other-barcodes/{{otherBarcodeId}}
 Content-Type: application/json

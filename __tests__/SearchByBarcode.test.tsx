@@ -6,15 +6,20 @@ import Toast from 'react-native-toast-message';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { AuthProvider } from '../src/context/AuthContext';
 import { SearchByBarcodeScreen } from '../src/screens/SearchByBarcodeScreen';
+import { BarcodeVariantDetailsScreen } from '../src/screens/BarcodeVariantDetailsScreen';
 import { RootStackParamList } from '../src/navigation/types';
 import { saveAuthSession } from '../src/storage/authStorage';
 import { API_BASE_URL, STATIC_STORE_ID } from '../src/config/api';
-import { ApiVariantByBarcodeResponse } from '../src/types/product';
+import {
+  ApiVariantByBarcodeResponse,
+  CreateProductApiResponse,
+} from '../src/types/product';
 
 type ScreenProps = NativeStackScreenProps<RootStackParamList, 'SearchByBarcode'>;
 
 const PRODUCT_ID = '5e5ecac6-2841-43c6-ad5d-4186ab8dc2a0';
 const VARIANT_ID = 'ad48c885-308f-4d1d-9585-5b46415f73bf';
+const OTHER_VARIANT_ID = 'bd48c885-308f-4d1d-9585-5b46415f7399';
 
 const variantFixture: ApiVariantByBarcodeResponse = {
   id: VARIANT_ID,
@@ -32,6 +37,61 @@ const variantFixture: ApiVariantByBarcodeResponse = {
   category: 'T-Shirts',
   brand: 'HouseBrand',
   gst_rate: '5.00',
+};
+
+const fullProductFixture: CreateProductApiResponse = {
+  id: PRODUCT_ID,
+  store_id: STATIC_STORE_ID,
+  name: "Men's Crew Neck T-Shirt",
+  category: 'T-Shirts',
+  brand: 'HouseBrand',
+  hsn_code: '6109',
+  gst_rate: '5.00',
+  is_active: true,
+  images: [
+    {
+      id: 'img-black',
+      store_id: STATIC_STORE_ID,
+      product_id: PRODUCT_ID,
+      colour: 'Black',
+      url: 'https://example.com/black.jpg',
+    },
+    {
+      id: 'img-white',
+      store_id: STATIC_STORE_ID,
+      product_id: PRODUCT_ID,
+      colour: 'White',
+      url: 'https://example.com/white.jpg',
+    },
+  ],
+  variants: [
+    {
+      id: VARIANT_ID,
+      store_id: STATIC_STORE_ID,
+      product_id: PRODUCT_ID,
+      size: 'M',
+      colour: 'Black',
+      barcode: '8901234567890',
+      mrp: '499.00',
+      selling_price: '399.00',
+      stock_qty: 18,
+      low_stock_level: 3,
+      is_active: true,
+    },
+    {
+      id: OTHER_VARIANT_ID,
+      store_id: STATIC_STORE_ID,
+      product_id: PRODUCT_ID,
+      size: 'XL',
+      colour: 'White',
+      barcode: '8901234567899',
+      mrp: '499.00',
+      selling_price: '399.00',
+      stock_qty: 4,
+      low_stock_level: 3,
+      is_active: true,
+    },
+  ],
 };
 
 function createMockNavigation() {
@@ -88,6 +148,25 @@ describe('SearchByBarcodeScreen', () => {
           };
         }
 
+        if (url === `${API_BASE_URL}/products/${PRODUCT_ID}`) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => fullProductFixture,
+          };
+        }
+
+        if (
+          url ===
+          `${API_BASE_URL}/products/variants/${VARIANT_ID}/other-barcodes`
+        ) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => [],
+          };
+        }
+
         return {
           ok: false,
           status: 404,
@@ -97,7 +176,7 @@ describe('SearchByBarcodeScreen', () => {
     );
   });
 
-  test('opens camera by default and navigates to ProductDetails on camera scan', async () => {
+  test('opens camera by default and navigates to BarcodeVariantDetails on camera scan', async () => {
     const playBeepSpy = jest.fn();
     NativeModules.ScanFeedback = { playBeep: playBeepSpy };
     const vibrateSpy = jest
@@ -152,8 +231,10 @@ describe('SearchByBarcodeScreen', () => {
           text1: 'Scanned',
         }),
       );
-      expect(navigateSpy).toHaveBeenCalledWith('ProductDetails', {
+      expect(navigateSpy).toHaveBeenCalledWith('BarcodeVariantDetails', {
         productId: PRODUCT_ID,
+        variantId: VARIANT_ID,
+        initialVariant: variantFixture,
       });
     } finally {
       await ReactTestRenderer.act(async () => {
@@ -218,7 +299,7 @@ describe('SearchByBarcodeScreen', () => {
       );
       expect(navigateSpy).not.toHaveBeenCalled();
 
-      // Valid barcode -> opens ProductDetails
+      // Valid barcode -> opens BarcodeVariantDetails
       await ReactTestRenderer.act(async () => {
         tree.root
           .findByProps({ testID: 'barcode-search-input' })
@@ -227,6 +308,88 @@ describe('SearchByBarcodeScreen', () => {
       await ReactTestRenderer.act(async () => {
         await tree.root
           .findByProps({ testID: 'barcode-search-button' })
+          .props.onPress();
+      });
+      expect(navigateSpy).toHaveBeenCalledWith('BarcodeVariantDetails', {
+        productId: PRODUCT_ID,
+        variantId: VARIANT_ID,
+        initialVariant: variantFixture,
+      });
+    } finally {
+      await ReactTestRenderer.act(async () => {
+        tree?.unmount();
+      });
+    }
+  });
+
+  test('BarcodeVariantDetailsScreen shows only the scanned variant & its colour photo, and navigates to ProductDetails on button press', async () => {
+    const navigateSpy = jest.fn();
+    const variantNav = {
+      navigate: navigateSpy,
+      goBack: jest.fn(),
+      addListener: jest.fn(() => jest.fn()),
+    } as unknown as React.ComponentProps<
+      typeof BarcodeVariantDetailsScreen
+    >['navigation'];
+    const variantRoute = {
+      key: 'BarcodeVariantDetails-1',
+      name: 'BarcodeVariantDetails',
+      params: {
+        productId: PRODUCT_ID,
+        variantId: VARIANT_ID,
+        initialVariant: variantFixture,
+      },
+    } as unknown as React.ComponentProps<
+      typeof BarcodeVariantDetailsScreen
+    >['route'];
+
+    let tree!: ReactTestRenderer.ReactTestRenderer;
+
+    try {
+      await ReactTestRenderer.act(async () => {
+        tree = ReactTestRenderer.create(
+          <AuthProvider>
+            <BarcodeVariantDetailsScreen
+              navigation={variantNav}
+              route={variantRoute}
+            />
+          </AuthProvider>,
+        );
+      });
+
+      // Shows only the scanned colour photo (Black) and scanned variant details (M, 18 pcs)
+      const heroPhoto = tree.root.findByProps({
+        testID: 'scanned-variant-photo',
+      });
+      expect(heroPhoto.props.source).toEqual({
+        uri: 'https://example.com/black.jpg',
+      });
+      expect(
+        tree.root.findByProps({ testID: 'scanned-variant-colour' }).props
+          .children,
+      ).toBe('Black');
+      expect(
+        tree.root.findByProps({ testID: 'scanned-variant-size' }).props
+          .children,
+      ).toBe('M');
+      expect(
+        tree.root.findByProps({ testID: 'scanned-variant-stock' }).props
+          .children,
+      ).toEqual([18, ' pcs']);
+      expect(
+        tree.root.findByProps({ testID: 'scanned-variant-barcode' }).props
+          .children,
+      ).toBe('8901234567890');
+
+      // Does not show the full stock matrix or other colours
+      expect(
+        tree.root.findAllByProps({ testID: 'detail-cell-White-XL' }),
+      ).toHaveLength(0);
+
+      // "See other sizes and colour stock" opens full ProductDetailsScreen
+      await ReactTestRenderer.act(async () => {
+        tree.root
+          .findByProps({ testID: 'see-other-variants-button' })
           .props.onPress();
       });
       expect(navigateSpy).toHaveBeenCalledWith('ProductDetails', {

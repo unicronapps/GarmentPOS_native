@@ -585,6 +585,8 @@ export function EditProductScreen({ navigation, route }: Props) {
         visible={Boolean(activeCellTarget)}
         colour={activeCellTarget?.colour ?? ''}
         size={activeCellTarget?.size ?? ''}
+        variantId={activeCell?.variantId}
+        accessToken={accessToken}
         isExisting={activeCell?.isExisting ?? false}
         existingStockQty={activeCell?.existingStockQty ?? 0}
         disabled={activeCell?.disabled ?? false}

@@ -131,6 +131,24 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
 
         if (
           method === 'GET' &&
+          url ===
+            `${API_BASE_URL}/products/variants/by-barcode?store_id=${encodeURIComponent(STATIC_STORE_ID)}&barcode=1234567890123`
+        ) {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              ...catalogProduct.variants[0],
+              product_name: catalogProduct.name,
+              category: catalogProduct.category,
+              brand: catalogProduct.brand,
+              gst_rate: catalogProduct.gst_rate,
+            }),
+          };
+        }
+
+        if (
+          method === 'GET' &&
           url.startsWith(`${API_BASE_URL}/customers?store_id=${STATIC_STORE_ID}&phone=`)
         ) {
           const phoneQuery = decodeURIComponent(url.split('&phone=')[1] ?? '');
@@ -529,6 +547,23 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
           text1: 'Barcode Not Found',
         }),
       );
+
+      // Scanning a manufacturer "other barcode" resolves via /products/variants/by-barcode and increments cart qty
+      await ReactTestRenderer.act(async () => {
+        await camera.props.onReadCode({
+          nativeEvent: {
+            codeStringValue: '1234567890123',
+            codeFormat: 'ean-13',
+          },
+        });
+      });
+      expect(
+        tree.root.findByProps({ testID: `cart-qty-${VARIANT_ID}` }).props
+          .children,
+      ).toBe(2);
+      expect(
+        tree.root.findByProps({ testID: 'bill-total' }).props.children,
+      ).toBe('₹400');
 
       // Close camera
       await ReactTestRenderer.act(async () => {

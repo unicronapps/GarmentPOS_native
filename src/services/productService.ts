@@ -19,6 +19,7 @@ import {
   UpdateProductApiRequest,
   UpdateProductRequest,
   UpdateProductResponse,
+  VariantOtherBarcodeRecord,
 } from '../types/product';
 import { buildApiHeaders, extractApiErrorMessage } from './apiHelpers';
 
@@ -461,4 +462,129 @@ export async function fetchStockMovements({
     ...(item.colour ? { colour: item.colour } : {}),
     ...(item.barcode ? { barcode: item.barcode } : {}),
   }));
+}
+
+export class BarcodeConflictError extends Error {
+  variantId?: string;
+
+  constructor(
+    message = 'This barcode is already used by another variant.',
+    variantId?: string,
+  ) {
+    super(message);
+    this.name = 'BarcodeConflictError';
+    this.variantId = variantId;
+  }
+}
+
+async function parseBarcodeConflictError(
+  response: Response,
+): Promise<BarcodeConflictError> {
+  const fallback = 'This barcode is already used by another variant.';
+  try {
+    const raw = await response.text();
+    if (!raw) {
+      return new BarcodeConflictError(fallback);
+    }
+    const parsed = JSON.parse(raw) as {
+      error?: string;
+      detail?: string;
+      message?: string;
+      variant_id?: string;
+    };
+    const msg =
+      parsed.error || parsed.detail || parsed.message || fallback;
+    const variantId =
+      typeof parsed.variant_id === 'string' ? parsed.variant_id : undefined;
+    return new BarcodeConflictError(msg, variantId);
+  } catch {
+    return new BarcodeConflictError(fallback);
+  }
+}
+
+export async function fetchVariantOtherBarcodes(
+  variantId: string,
+  accessToken?: string | null,
+): Promise<VariantOtherBarcodeRecord[]> {
+  const response = await fetch(
+    `${API_BASE_URL}/products/variants/${encodeURIComponent(variantId)}/other-barcodes`,
+    {
+      method: 'GET',
+      headers: buildApiHeaders(accessToken, false),
+    },
+  );
+
+  if (!response.ok) {
+    throw new Error(await extractApiErrorMessage(response));
+  }
+
+  const items = (await response.json()) as VariantOtherBarcodeRecord[];
+  return Array.isArray(items) ? items : [];
+}
+
+export async function addVariantOtherBarcode(
+  variantId: string,
+  barcode: string,
+  accessToken?: string | null,
+): Promise<VariantOtherBarcodeRecord> {
+  const response = await fetch(
+    `${API_BASE_URL}/products/variants/${encodeURIComponent(variantId)}/other-barcodes`,
+    {
+      method: 'POST',
+      headers: buildApiHeaders(accessToken, true),
+      body: JSON.stringify({ barcode: barcode.trim() }),
+    },
+  );
+
+  if (response.status === 409) {
+    throw await parseBarcodeConflictError(response);
+  }
+
+  if (!response.ok) {
+    throw new Error(await extractApiErrorMessage(response));
+  }
+
+  return (await response.json()) as VariantOtherBarcodeRecord;
+}
+
+export async function updateVariantOtherBarcode(
+  otherBarcodeId: string,
+  barcode: string,
+  accessToken?: string | null,
+): Promise<VariantOtherBarcodeRecord> {
+  const response = await fetch(
+    `${API_BASE_URL}/products/other-barcodes/${encodeURIComponent(otherBarcodeId)}`,
+    {
+      method: 'PUT',
+      headers: buildApiHeaders(accessToken, true),
+      body: JSON.stringify({ barcode: barcode.trim() }),
+    },
+  );
+
+  if (response.status === 409) {
+    throw await parseBarcodeConflictError(response);
+  }
+
+  if (!response.ok) {
+    throw new Error(await extractApiErrorMessage(response));
+  }
+
+  return (await response.json()) as VariantOtherBarcodeRecord;
+}
+
+export async function deleteVariantOtherBarcode(
+  otherBarcodeId: string,
+  accessToken?: string | null,
+): Promise<void> {
+  const response = await fetch(
+    `${API_BASE_URL}/products/other-barcodes/${encodeURIComponent(otherBarcodeId)}`,
+    {
+      method: 'DELETE',
+      headers: buildApiHeaders(accessToken, false),
+    },
+  );
+
+  if (!response.ok && response.status !== 204) {
+    throw new Error(await extractApiErrorMessage(response));
+  }
 }

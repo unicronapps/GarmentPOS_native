@@ -121,8 +121,10 @@ export function SearchByBarcodeScreen({ navigation }: Props) {
           message: `Opening ${variant.product_name}...`,
           isError: false,
         });
-        navigation.navigate('ProductDetails', {
+        navigation.navigate('BarcodeVariantDetails', {
           productId: variant.product_id,
+          variantId: variant.id,
+          initialVariant: variant,
         });
       } catch (err) {
         if (!mountedRef.current) {

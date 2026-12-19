@@ -28,14 +28,18 @@ function triggerScanVibration(isError: boolean): void {
   }
 }
 
+export function playScanFeedback(isError: boolean): void {
+  playScanBeep(isError);
+  triggerScanVibration(isError);
+}
+
 export function notifyScanSuccess(item: {
   productName: string;
   colour: string;
   size: string;
   actionLabel?: string;
 }): void {
-  playScanBeep(false);
-  triggerScanVibration(false);
+  playScanFeedback(false);
   Toast.show({
     type: 'success',
     text1: 'Scanned',
@@ -49,8 +53,7 @@ export function notifyScanError(
   message: string,
   title = 'Scan Error',
 ): void {
-  playScanBeep(true);
-  triggerScanVibration(true);
+  playScanFeedback(true);
   Toast.show({
     type: 'error',
     text1: title,

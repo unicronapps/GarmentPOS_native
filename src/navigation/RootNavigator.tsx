@@ -16,6 +16,7 @@ import { BillsScreen } from '../screens/BillsScreen';
 import { CustomerDetailsScreen } from '../screens/CustomerDetailsScreen';
 import { BrandsAndCategoriesScreen } from '../screens/BrandsAndCategoriesScreen';
 import { SearchByBarcodeScreen } from '../screens/SearchByBarcodeScreen';
+import { BarcodeVariantDetailsScreen } from '../screens/BarcodeVariantDetailsScreen';
 import { AuthScreen } from '../screens/AuthScreen';
 import { useAuth } from '../context/AuthContext';
 
@@ -102,6 +103,11 @@ export function RootNavigator() {
             name="SearchByBarcode"
             component={SearchByBarcodeScreen}
             options={{ title: 'Search by Barcode' }}
+          />
+          <Stack.Screen
+            name="BarcodeVariantDetails"
+            component={BarcodeVariantDetailsScreen}
+            options={{ title: 'Scanned Variant' }}
           />
         </>
       ) : (

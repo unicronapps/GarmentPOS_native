@@ -19,6 +19,7 @@ import { deleteProduct } from '../services/productService';
 import { printLabels } from '../services/labelPrinterService';
 import { ProductVariantDetail } from '../types/product';
 import { getVariantCellKey } from '../utils/variantGrid';
+import { VariantOtherBarcodesSection } from '../components/product/VariantOtherBarcodesSection';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ProductDetails'>;
 
@@ -592,7 +593,12 @@ export function ProductDetailsScreen({ navigation, route }: Props) {
         <View style={styles.modalBackdrop} testID="variant-detail-modal">
           {selectedVariant ? (
             <View style={styles.modalCard}>
-              <View style={styles.modalHeader}>
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={styles.modalScrollContent}
+              >
+                <View style={styles.modalHeader}>
                 <Text style={styles.modalTitle}>
                   {selectedVariant.colour} / {selectedVariant.size}
                 </Text>
@@ -643,6 +649,11 @@ export function ProductDetailsScreen({ navigation, route }: Props) {
                 </View>
               </View>
 
+              <VariantOtherBarcodesSection
+                variantId={selectedVariant.id}
+                accessToken={accessToken}
+              />
+
               <View style={styles.modalActions}>
                 <Pressable
                   testID="modal-close-button"
@@ -677,6 +688,7 @@ export function ProductDetailsScreen({ navigation, route }: Props) {
                   </Text>
                 </Pressable>
               </View>
+              </ScrollView>
             </View>
           ) : null}
         </View>
@@ -1055,6 +1067,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 16,
     padding: 20,
+    maxHeight: '85%',
+  },
+  modalScrollContent: {
     gap: 16,
   },
   modalHeader: {
