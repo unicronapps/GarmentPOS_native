@@ -205,7 +205,7 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
                 id: `sale-item-${idx}`,
                 store_id: body.store_id,
                 sale_id: 'sale-created-1',
-                variant_id: item.variant_id,
+                variant_id: 'variant_id' in item ? item.variant_id : null,
                 qty: item.qty,
                 unit_price: 200,
                 unit_cost: 150,

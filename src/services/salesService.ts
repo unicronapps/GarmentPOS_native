@@ -88,7 +88,9 @@ export async function createSale(
     throw new Error(await extractApiErrorMessage(response));
   }
 
-  applySaleToStoreDetailsCache(payload.items);
+  applySaleToStoreDetailsCache(
+    payload.items.flatMap(item => ('variant_id' in item ? [item] : [])),
+  );
   return (await response.json()) as SaleRecord;
 }
 

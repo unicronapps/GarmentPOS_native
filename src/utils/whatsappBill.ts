@@ -1,6 +1,7 @@
 import { Linking, Share } from 'react-native';
 import { CustomerRecord, SaleRecord } from '../types/billing';
 import { formatMoney } from './format';
+import { saleItemName } from './saleItem';
 
 export function normalizeWhatsAppPhone(phone?: string | null): string | null {
   if (!phone) {
@@ -53,11 +54,11 @@ export function buildWhatsAppBillMessage(params: {
   if (items.length > 0) {
     lines.push('');
     lines.push('*Items:*');
-    for (const item of items) {
-      const info = variantMap?.get(item.variant_id);
+    for (const [index, item] of items.entries()) {
+      const info = variantMap?.get(item.variant_id ?? '');
       const itemLabel = info
         ? `${info.productName} (${info.colour}/${info.size})`
-        : `Item ${item.variant_id.slice(0, 8)}`;
+        : saleItemName(item, undefined, index);
       lines.push(
         `• ${itemLabel} × ${item.qty} = ${formatMoney(item.line_total)}`,
       );

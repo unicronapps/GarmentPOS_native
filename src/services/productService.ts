@@ -200,7 +200,7 @@ export function clearStoreDetailsCache(): void {
 export function applySaleToStoreDetailsCache(
   items: Array<{ variant_id: string; qty: number }>,
 ): void {
-  if (!storeDetailsCache) {
+  if (!storeDetailsCache || items.length === 0) {
     return;
   }
   const soldById = new Map<string, number>();

@@ -9,6 +9,7 @@ import { ProductDetailsScreen } from '../screens/ProductDetailsScreen';
 import { EditProductScreen } from '../screens/EditProductScreen';
 import { StockMovementsScreen } from '../screens/StockMovementsScreen';
 import { CreateBillScreen } from '../screens/CreateBillScreen';
+import { QuickBillScreen } from '../screens/QuickBillScreen';
 import { BillSuccessScreen } from '../screens/BillSuccessScreen';
 import { BillDetailsScreen } from '../screens/BillDetailsScreen';
 import { ReturnItemsScreen } from '../screens/ReturnItemsScreen';
@@ -78,6 +79,11 @@ export function RootNavigator() {
             name="CreateBill"
             component={CreateBillScreen}
             options={{ title: 'New Bill' }}
+          />
+          <Stack.Screen
+            name="QuickBill"
+            component={QuickBillScreen}
+            options={{ title: 'Quick Bill' }}
           />
           <Stack.Screen
             name="BillSuccess"

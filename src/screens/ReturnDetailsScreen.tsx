@@ -10,6 +10,7 @@ import { RootStackParamList } from '../navigation/types';
 import { useVariantLabels } from '../hooks/useVariantLabels';
 import { fetchReturnById } from '../services/returnsService';
 import { fetchSaleById } from '../services/salesService';
+import { saleItemLabel, saleItemName } from '../utils/saleItem';
 import { layout } from '../theme/layout';
 import { ReturnRecord, SaleRecord } from '../types/billing';
 import { formatDate, formatMoney } from '../utils/format';
@@ -184,7 +185,7 @@ export function ReturnDetailsScreen({ navigation, route }: Props) {
           ) : (
             items.map((item, index) => {
               const line = saleItems.find(s => s.id === item.sale_item_id);
-              const info = line ? labels[line.variant_id] : undefined;
+              const info = saleItemLabel(line, labels);
               return (
                 <View
                   key={item.id}
@@ -195,7 +196,7 @@ export function ReturnDetailsScreen({ navigation, route }: Props) {
                   <View style={layout.rowBetween}>
                     <View style={layout.flex}>
                       <Text variant="titleSmall" style={layout.bold}>
-                        {info ? info.productName : `Item ${index + 1}`}
+                        {saleItemName(line, info, index)}
                       </Text>
                       {info ? (
                         <VariantLine colour={info.colour} size={info.size} />

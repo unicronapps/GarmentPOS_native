@@ -3,6 +3,7 @@ import { PrintableVariantLabel } from '../types/product';
 import { CustomerRecord, SaleRecord } from '../types/billing';
 import { formatDate, formatMoney } from '../utils/format';
 import { VariantLabelInfo } from '../utils/whatsappBill';
+import { saleItemLabel, saleItemName } from '../utils/saleItem';
 import { encodeCode128 } from './code128';
 import { spread, toBytes, toPrintable, wrapText } from './text';
 
@@ -132,10 +133,10 @@ export function buildBill(
   doc.rule();
 
   (sale.items ?? []).forEach((item, index) => {
-    const info = variantLabels[item.variant_id];
+    const info = saleItemLabel(item, variantLabels);
     doc
       .bold(true)
-      .text(info?.productName ?? `Item ${index + 1}`)
+      .text(saleItemName(item, info, index))
       .bold(false);
     if (info) {
       doc.text(`${info.colour} / ${info.size}`);

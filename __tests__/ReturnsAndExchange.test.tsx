@@ -549,7 +549,7 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
         items: [{ variant_id: VARIANT_ID, qty: 1 }],
         discount: 0,
         points_to_redeem: 399,
-        payments: [{ method: 'cash', amount: 0 }],
+        payments: [],
       });
       expect(billReplaceSpy).toHaveBeenCalledWith(
         'BillSuccess',

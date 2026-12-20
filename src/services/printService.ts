@@ -62,7 +62,9 @@ export async function printBill({
   }
 
   let labels = variantLabels;
-  if (fullSale.items.some(item => !labels[item.variant_id])) {
+  if (fullSale.items.some(
+      item => item.variant_id && !labels[item.variant_id],
+    )) {
     labels = {
       ...(await loadVariantLabels(tenant?.storeId, accessToken)),
       ...variantLabels,

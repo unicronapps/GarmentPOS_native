@@ -28,6 +28,7 @@ import { layout } from '../theme/layout';
 import { CustomerRecord, ReturnRecord, SaleRecord } from '../types/billing';
 import { notifyError } from '../utils/feedback';
 import { formatDate, formatMoney } from '../utils/format';
+import { saleItemName } from '../utils/saleItem';
 import { sendBillViaWhatsApp, VariantLabelInfo } from '../utils/whatsappBill';
 import {
   resolveReturnAmount,
@@ -297,10 +298,10 @@ export function BillDetailsScreen({ navigation, route }: Props) {
             </Text>
           ) : (
             items.map((line, index) => {
-              const info = variantMap.get(line.variant_id);
+              const info = variantMap.get(line.variant_id ?? '');
               const label = info
                 ? `${info.productName} (${info.colour} / ${info.size})`
-                : `Variant ${line.variant_id.slice(0, 8)}`;
+                : saleItemName(line, undefined, index);
 
               return (
                 <View

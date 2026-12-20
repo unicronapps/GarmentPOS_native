@@ -206,6 +206,12 @@ export function HomeScreen({ navigation }: Props) {
 
       <View style={styles.actions}>
         <QuickAction
+          testID="home-quick-bill-button"
+          icon="calculator-variant-outline"
+          label="Quick bill"
+          onPress={() => navigation.navigate('QuickBill')}
+        />
+        <QuickAction
           testID="home-search-barcode-button"
           icon="barcode-scan"
           label="Check stock"

@@ -5,12 +5,13 @@ import { VariantLabelInfo } from '../utils/whatsappBill';
 
 /** Product names by variant id, looked up only for ids missing from `known`. */
 export function useVariantLabels(
-  variantIds: string[],
+  /** Calculator lines have no product, so their id is null. */
+  variantIds: Array<string | null>,
   known?: Record<string, VariantLabelInfo>,
 ): Record<string, VariantLabelInfo> {
   const { tenant, accessToken } = useAuth();
   const [loaded, setLoaded] = useState<Record<string, VariantLabelInfo>>({});
-  const isMissing = variantIds.some(id => !known?.[id]);
+  const isMissing = variantIds.some(id => id && !known?.[id]);
 
   useEffect(() => {
     if (!isMissing) {

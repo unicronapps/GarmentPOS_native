@@ -28,6 +28,7 @@ import { RootStackParamList } from '../navigation/types';
 import { fetchCustomerById } from '../services/customerService';
 import { createReturn, fetchReturns } from '../services/returnsService';
 import { fetchSaleById } from '../services/salesService';
+import { saleItemLabel, saleItemName } from '../utils/saleItem';
 import { layout } from '../theme/layout';
 import { notifyError, notifySuccess } from '../utils/feedback';
 import { formatMoney } from '../utils/format';
@@ -554,7 +555,7 @@ export function ReturnItemsScreen({ navigation, route }: Props) {
                 ? roundTwoDecimals(Number(item.line_total) / item.qty)
                 : Number(item.unit_price);
             const draft = drafts[item.id] ?? { qty: 0, refundText: '0' };
-            const info = labels[item.variant_id];
+            const info = saleItemLabel(item, labels);
 
             return (
               <View
@@ -566,7 +567,7 @@ export function ReturnItemsScreen({ navigation, route }: Props) {
                 <View style={layout.row}>
                   <View style={layout.flex}>
                     <Text variant="titleSmall" style={layout.bold}>
-                      {info ? info.productName : `Item ${index + 1}`}
+                      {saleItemName(item, info, index)}
                     </Text>
                     {info ? (
                       <VariantLine colour={info.colour} size={info.size} />

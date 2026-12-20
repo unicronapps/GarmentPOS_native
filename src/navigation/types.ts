@@ -32,6 +32,7 @@ export type RootStackParamList = {
         exchangeFromBillNo?: number | string;
       }
     | undefined;
+  QuickBill: undefined;
   BillSuccess: {
     sale: SaleRecord;
     customer: CustomerRecord | null;

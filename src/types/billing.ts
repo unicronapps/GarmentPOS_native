@@ -26,10 +26,20 @@ export interface CreateCustomerRequest {
 
 export type PaymentMethod = 'cash' | 'upi' | 'card' | 'exchange_credit';
 
-export interface SaleItemRequest {
+export interface ProductSaleItemRequest {
   variant_id: string;
   qty: number;
 }
+
+/** Calculator line: no product, so no stock change. */
+export interface CustomSaleItemRequest {
+  is_custom: true;
+  item_name?: string;
+  qty: number;
+  unit_price: number;
+}
+
+export type SaleItemRequest = ProductSaleItemRequest | CustomSaleItemRequest;
 
 export interface SalePaymentRequest {
   method: PaymentMethod;
@@ -51,7 +61,10 @@ export interface SaleItemRecord {
   id: string;
   store_id: string;
   sale_id: string;
-  variant_id: string;
+  /** Null for a calculator line. */
+  variant_id: string | null;
+  is_custom?: boolean;
+  item_name?: string | null;
   qty: number;
   unit_price: number | string;
   unit_cost: number | string;

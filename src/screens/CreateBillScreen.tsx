@@ -6,7 +6,6 @@ import React, {
   useState,
 } from 'react';
 import {
-  Alert,
   Keyboard,
   ScrollView,
   StyleSheet,
@@ -44,18 +43,16 @@ import {
 } from '../components/ui';
 import { STATIC_STAFF_ID, STATIC_STORE_ID } from '../config/api';
 import { useAuth } from '../context/AuthContext';
+import { useBillCustomer } from '../hooks/useBillCustomer';
+import { useDiscardWarning } from '../hooks/useDiscardWarning';
 import { useKeyboardVisible } from '../hooks/useKeyboardVisible';
 import { RootStackParamList } from '../navigation/types';
-import {
-  createCustomer,
-  findCustomerByExactPhone,
-} from '../services/customerService';
 import { createSale, loadStoreBarcodeIndex } from '../services/salesService';
 import { fetchVariantByBarcode } from '../services/productService';
-import { BillCartItem, CustomerRecord, PaymentMethod } from '../types/billing';
+import { BillCartItem, PaymentMethod } from '../types/billing';
 import { colors, fontFamily, radius, spacing } from '../theme';
 import { layout } from '../theme/layout';
-import { haptics, notifyError } from '../utils/feedback';
+import { notifyError } from '../utils/feedback';
 import { formatMoney } from '../utils/format';
 import { sanitizeIntegerInput } from '../utils/variantGrid';
 import {
@@ -74,11 +71,6 @@ const MIN_SEARCH_LENGTH = 2;
 /** Longer than the screen animation, in case its end is never reported. */
 const CAMERA_START_DELAY_MS = 600;
 
-/** A full Indian mobile number, with or without the country code. */
-function isFullPhone(text: string): boolean {
-  return /^(91)?\d{10}$/.test(text.replace(/\D/g, ''));
-}
-
 /** Parses an amount field; null when it is empty or not a valid amount. */
 function parseAmount(text: string): number | null {
   const parsed = Number(text.trim());
@@ -94,11 +86,9 @@ export function CreateBillScreen({ navigation, route }: Props) {
   const exchangeFromBillNo = route.params?.exchangeFromBillNo;
 
   const barcodeIndexRef = useRef<Map<string, CatalogVariant>>(new Map());
-  const allowLeaveRef = useRef(false);
   const submitLockRef = useRef(false);
   const scanInFlightRef = useRef(false);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const phoneRef = useRef(initialCustomer?.phone ?? '');
   const isScannerHiddenRef = useRef(false);
   const lastScanRef = useRef<{ code: string; at: number } | null>(null);
 
@@ -120,20 +110,6 @@ export function CreateBillScreen({ navigation, route }: Props) {
 
   const [cartItems, setCartItems] = useState<BillCartItem[]>([]);
 
-  const [customerPhone, setCustomerPhone] = useState(
-    initialCustomer?.phone ?? '',
-  );
-  const [customerNameInput, setCustomerNameInput] = useState(
-    initialCustomer?.name ?? '',
-  );
-  const [customerStatus, setCustomerStatus] = useState<
-    'idle' | 'found' | 'new'
-  >(initialCustomer ? 'found' : 'idle');
-  const [selectedCustomer, setSelectedCustomer] =
-    useState<CustomerRecord | null>(initialCustomer);
-  const [customerError, setCustomerError] = useState<string | null>(null);
-  const [isLookingUpCustomer, setIsLookingUpCustomer] = useState(false);
-
   const [discountText, setDiscountText] = useState('');
   const [pointsText, setPointsText] = useState(
     initialPointsToRedeem && initialPointsToRedeem > 0
@@ -147,6 +123,22 @@ export function CreateBillScreen({ navigation, route }: Props) {
 
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleCustomerChange = useCallback(() => {
+    setPointsText('');
+    setSubmitError(null);
+  }, []);
+  const {
+    customer: selectedCustomer,
+    resolveCustomer,
+    fields: customerFields,
+  } = useBillCustomer({
+    storeId,
+    accessToken,
+    initialCustomer,
+    submitLockRef,
+    onChange: handleCustomerChange,
+  });
 
   // The confirm button is pinned, so the inline error may be scrolled away
   const failCheckout = (message: string) => {
@@ -197,35 +189,11 @@ export function CreateBillScreen({ navigation, route }: Props) {
     }
   };
 
-  // A started bill only lives on this screen, so leaving would lose it
-  const hasItems = cartItems.length > 0;
-  useEffect(() => {
-    return navigation.addListener('beforeRemove', event => {
-      if (!hasItems || allowLeaveRef.current) {
-        return;
-      }
-      event.preventDefault();
-      // The bill may already be saved, so wait for the answer
-      if (submitLockRef.current) {
-        return;
-      }
-      Alert.alert(
-        'Discard this bill?',
-        'The items you added will be removed.',
-        [
-          { text: 'Keep billing', style: 'cancel' },
-          {
-            text: 'Discard',
-            style: 'destructive',
-            onPress: () => {
-              allowLeaveRef.current = true;
-              navigation.dispatch(event.data.action);
-            },
-          },
-        ],
-      );
-    });
-  }, [navigation, hasItems]);
+  const allowLeave = useDiscardWarning(
+    navigation,
+    cartItems.length > 0,
+    submitLockRef,
+  );
 
   /** Adds one piece and moves it to the top, where the cashier is looking. */
   const addVariantToCart = useCallback((variant: CatalogVariant) => {
@@ -424,75 +392,6 @@ export function CreateBillScreen({ navigation, route }: Props) {
     setCartItems(prev => prev.filter(item => item.variantId !== variantId));
   }, []);
 
-  const handleLookupCustomer = useCallback(async () => {
-    const phone = phoneRef.current.trim();
-    if (!phone) {
-      return;
-    }
-    if (phone.replace(/\D/g, '').length < 4) {
-      setCustomerError('Enter a valid customer phone number.');
-      return;
-    }
-    // The number may be edited, or the bill created, before the answer arrives
-    const isOutdated = () =>
-      phoneRef.current.trim() !== phone || submitLockRef.current;
-
-    setCustomerError(null);
-    setIsLookingUpCustomer(true);
-    try {
-      const existing = await findCustomerByExactPhone(
-        phone,
-        storeId,
-        accessToken,
-      );
-      if (isOutdated()) {
-        return;
-      }
-      if (existing) {
-        setSelectedCustomer(existing);
-        setCustomerStatus('found');
-        setCustomerNameInput(existing.name ?? '');
-        haptics.success();
-      } else {
-        setCustomerStatus('new');
-      }
-    } catch (error) {
-      if (!isOutdated()) {
-        setCustomerError(
-          error instanceof Error
-            ? error.message
-            : 'Unable to search customer by phone.',
-        );
-      }
-    } finally {
-      if (phoneRef.current.trim() === phone) {
-        setIsLookingUpCustomer(false);
-      }
-    }
-  }, [storeId, accessToken]);
-
-  const handleChangePhone = useCallback(
-    (text: string) => {
-      phoneRef.current = text;
-      setCustomerPhone(text);
-      setSelectedCustomer(null);
-      setCustomerStatus('idle');
-      setPointsText('');
-      setCustomerError(null);
-      setSubmitError(null);
-      setIsLookingUpCustomer(false);
-      if (isFullPhone(text)) {
-        handleLookupCustomer();
-      }
-    },
-    [handleLookupCustomer],
-  );
-
-  const handleRemoveCustomer = useCallback(() => {
-    handleChangePhone('');
-    setCustomerNameInput('');
-  }, [handleChangePhone]);
-
   const handleChangePoints = useCallback((text: string) => {
     setPointsText(sanitizeIntegerInput(text));
     setSubmitError(null);
@@ -571,39 +470,7 @@ export function CreateBillScreen({ navigation, route }: Props) {
     setIsSubmitting(true);
 
     try {
-      let customerForSale = selectedCustomer;
-      const trimmedPhone = customerPhone.trim();
-
-      if (trimmedPhone && !customerForSale) {
-        const lookedUp = await findCustomerByExactPhone(
-          trimmedPhone,
-          storeId,
-          accessToken,
-        );
-        if (lookedUp) {
-          customerForSale = lookedUp;
-          setSelectedCustomer(lookedUp);
-          setCustomerStatus('found');
-        } else if (!isFullPhone(trimmedPhone)) {
-          // Half a number would be saved as a new customer
-          const message = 'Enter all 10 digits, or clear the phone number.';
-          setCustomerError(message);
-          failCheckout(message);
-          return;
-        } else {
-          const created = await createCustomer(
-            {
-              store_id: storeId,
-              phone: trimmedPhone,
-              name: customerNameInput.trim() || null,
-            },
-            accessToken,
-          );
-          customerForSale = created;
-          setSelectedCustomer(created);
-          setCustomerStatus('found');
-        }
-      }
+      const customerForSale = await resolveCustomer();
 
       if (pointsNum > 0) {
         if (!customerForSale) {
@@ -623,16 +490,19 @@ export function CreateBillScreen({ navigation, route }: Props) {
       }
 
       const finalTotal = Math.max(0, subtotal - discountNum - pointsNum);
-      const method: PaymentMethod = finalTotal > 0 ? paymentMethod : 'cash';
-      const payments = [
-        {
-          method,
-          amount: finalTotal,
-          ...(method !== 'cash' && paymentReference.trim()
-            ? { reference: paymentReference.trim() }
-            : {}),
-        },
-      ];
+      // Nothing is paid when points or a discount cover the whole bill
+      const payments =
+        finalTotal > 0
+          ? [
+              {
+                method: paymentMethod,
+                amount: finalTotal,
+                ...(paymentMethod !== 'cash' && paymentReference.trim()
+                  ? { reference: paymentReference.trim() }
+                  : {}),
+              },
+            ]
+          : [];
 
       const sale = await createSale(
         {
@@ -660,13 +530,13 @@ export function CreateBillScreen({ navigation, route }: Props) {
       }
 
       playSaleFeedback();
-      allowLeaveRef.current = true;
+      allowLeave();
       navigation.replace('BillSuccess', {
         sale,
         customer: customerForSale ?? null,
         variantLabels,
         changeDue:
-          method === 'cash' && cashReceived !== null
+          paymentMethod === 'cash' && finalTotal > 0 && cashReceived !== null
             ? Math.max(0, cashReceived - finalTotal)
             : 0,
       });
@@ -859,19 +729,7 @@ export function CreateBillScreen({ navigation, route }: Props) {
             </Notice>
           ) : null}
 
-          <CustomerFields
-            phone={customerPhone}
-            name={customerNameInput}
-            customer={selectedCustomer}
-            isNew={customerStatus === 'new'}
-            error={customerError}
-            isLookingUp={isLookingUpCustomer}
-            disabled={isSubmitting}
-            onChangePhone={handleChangePhone}
-            onChangeName={setCustomerNameInput}
-            onLookup={handleLookupCustomer}
-            onRemove={handleRemoveCustomer}
-          />
+          <CustomerFields {...customerFields} disabled={isSubmitting} />
 
           {cartItems.length === 0 ? (
             <View style={styles.emptyCart}>

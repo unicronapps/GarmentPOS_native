@@ -64,6 +64,42 @@ export const PaymentMethodPicker = memo(function PaymentMethodPickerView({
   );
 });
 
+/** QR that asks the customer's UPI app for the exact amount. */
+export const UpiQr = memo(function UpiQrView({
+  upiId,
+  storeName,
+  total,
+}: {
+  upiId?: string | null;
+  storeName: string;
+  total: number;
+}) {
+  if (!upiId?.trim()) {
+    return (
+      <Notice tone="warning" testID="upi-missing">
+        No UPI ID is saved for this store. Use your printed QR.
+      </Notice>
+    );
+  }
+  return (
+    <View style={styles.qr} testID="upi-qr">
+      <QRCode
+        value={buildUpiPaymentUri({
+          upiId,
+          payeeName: storeName,
+          amount: total,
+        })}
+        size={160}
+        color={colors.ink}
+        backgroundColor={colors.surface}
+      />
+      <Text variant="bodySmall" style={styles.qrHint}>
+        {upiId} · Check that the money has arrived before you create the bill.
+      </Text>
+    </View>
+  );
+});
+
 interface PaymentDetailsProps {
   subtotal: number;
   discount: number;
@@ -213,28 +249,7 @@ export const PaymentDetails = memo(function PaymentDetailsView({
             editable={!disabled}
           />
           {method === 'upi' ? (
-            upiId?.trim() ? (
-              <View style={styles.qr} testID="upi-qr">
-                <QRCode
-                  value={buildUpiPaymentUri({
-                    upiId,
-                    payeeName: storeName,
-                    amount: total,
-                  })}
-                  size={160}
-                  color={colors.ink}
-                  backgroundColor={colors.surface}
-                />
-                <Text variant="bodySmall" style={styles.qrHint}>
-                  {upiId} · Check that the money has arrived before you create
-                  the bill.
-                </Text>
-              </View>
-            ) : (
-              <Notice tone="warning" testID="upi-missing">
-                No UPI ID is saved for this store. Use your printed QR.
-              </Notice>
-            )
+            <UpiQr upiId={upiId} storeName={storeName} total={total} />
           ) : null}
         </>
       ) : null}
