@@ -80,6 +80,7 @@ export function AddProductScreen({ navigation }: Props) {
     addCustomColour,
     pickPhoto,
     removePhoto,
+    getUploadedPhotoUrl,
     changeQuantity,
     fillAll,
     applyRowFill,
@@ -289,7 +290,12 @@ export function AddProductScreen({ navigation }: Props) {
           selling_price: defaultSellingNum,
           created_at: now,
         },
-        product_images: productImages,
+        product_images: await Promise.all(
+          productImages.map(async image => ({
+            ...image,
+            image_uri: await getUploadedPhotoUrl(image.image_uri, accessToken),
+          })),
+        ),
         variants,
         stock_movements: stockMovements,
       };

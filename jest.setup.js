@@ -23,6 +23,11 @@ jest.mock('react-native-camera-kit', () => {
   };
 });
 
+jest.mock('react-native-image-picker', () => ({
+  launchCamera: jest.fn(async () => ({ didCancel: true })),
+  launchImageLibrary: jest.fn(async () => ({ didCancel: true })),
+}));
+
 // The real package loads a .ttf font, which Jest cannot parse
 jest.mock('@react-native-vector-icons/material-design-icons', () => {
   const React = require('react');

@@ -1,8 +1,9 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { Button, IconButton, Text } from 'react-native-paper';
 import { colors } from '../../theme';
 import { layout } from '../../theme/layout';
+import { isRenderableUri } from '../../utils/stock';
 import { IconBubble } from '../ui';
 
 interface ColourPhotoListProps {
@@ -26,21 +27,25 @@ export function ColourPhotoList({
       {colours.map(colour => {
         const key = colour.trim().toLowerCase();
         const photoUri = photosByColour[key];
-        const fileName = photoUri ? photoUri.split('/').pop() ?? photoUri : null;
 
         return (
           <View key={key} style={styles.row}>
-            <IconBubble
-              icon={photoUri ? 'image-check-outline' : 'image-outline'}
-              tone={photoUri ? 'success' : 'neutral'}
-              size={36}
-            />
+            {photoUri && isRenderableUri(photoUri) ? (
+              <Image
+                testID={`photo-preview-${colour}`}
+                source={{ uri: photoUri }}
+                style={styles.preview}
+                accessibilityLabel={`${colour} photo`}
+              />
+            ) : (
+              <IconBubble icon="image-outline" tone="neutral" size={48} />
+            )}
             <View style={layout.flex}>
               <Text variant="titleSmall" style={layout.bold}>
                 {colour}
               </Text>
               <Text variant="bodySmall" style={layout.muted} numberOfLines={1}>
-                {fileName ? `Attached: ${fileName}` : 'No photo selected'}
+                {photoUri ? 'Photo added' : 'No photo selected'}
               </Text>
             </View>
             <Button
@@ -81,5 +86,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  preview: { width: 48, height: 48, borderRadius: 8 },
   remove: { margin: 0 },
 });

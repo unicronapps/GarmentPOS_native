@@ -1,6 +1,7 @@
 import React from 'react';
 import { Alert } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
+import { launchImageLibrary } from 'react-native-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AuthProvider } from '../src/context/AuthContext';
 import { AddProductScreen } from '../src/screens/AddProductScreen';
@@ -51,6 +52,23 @@ function createMockNavigation() {
   };
 }
 
+const UPLOADED_URL = 'https://images.example.com/black.webp';
+
+/** Answers the "where from" question with Gallery and returns this photo. */
+function choosePhotoFromGallery(uri: string) {
+  jest.spyOn(Alert, 'alert').mockImplementation((_title, _message, buttons) => {
+    buttons?.find(button => button.text === 'Gallery')?.onPress?.();
+  });
+  jest.mocked(launchImageLibrary).mockResolvedValue({ assets: [{ uri }] });
+}
+
+function postedUrls(): string[] {
+  const fetchMock = (globalThis as unknown as { fetch: jest.Mock }).fetch;
+  return fetchMock.mock.calls
+    .filter(call => call[1]?.method === 'POST')
+    .map(call => call[0]);
+}
+
 describe('AddProductScreen & product utilities', () => {
   beforeEach(async () => {
     await AsyncStorage.clear();
@@ -99,6 +117,14 @@ describe('AddProductScreen & product utilities', () => {
                 name: 'HouseBrand',
               },
             ],
+          };
+        }
+
+        if (url === `${API_BASE_URL}/products/images`) {
+          return {
+            ok: true,
+            status: 201,
+            json: async () => ({ url: UPLOADED_URL }),
           };
         }
 
@@ -352,6 +378,7 @@ describe('AddProductScreen & product utilities', () => {
       });
 
       // Attach optional photo for Black
+      choosePhotoFromGallery('file:///cache/black.jpg');
       await ReactTestRenderer.act(async () => {
         await tree.root
           .findByProps({ testID: 'pick-photo-Black' })
@@ -417,8 +444,10 @@ describe('AddProductScreen & product utilities', () => {
       const postCalls = fetchMock.mock.calls.filter(
         call => (call[1] as { method?: string } | undefined)?.method === 'POST',
       );
-      expect(postCalls).toHaveLength(1);
-      const [calledUrl, calledInit] = postCalls[0];
+      // The photo goes up first, then the product
+      expect(postCalls).toHaveLength(2);
+      expect(postCalls[0][0]).toBe(`${API_BASE_URL}/products/images`);
+      const [calledUrl, calledInit] = postCalls[1];
       expect(calledUrl).toBe(`${API_BASE_URL}/products`);
       expect(calledInit.method).toBe('POST');
       const sentPayload = JSON.parse(calledInit.body) as CreateProductApiRequest;
@@ -450,8 +479,8 @@ describe('AddProductScreen & product utilities', () => {
       expect(sentPayload.images).toHaveLength(1);
       expect(sentPayload.images[0]).toMatchObject({
         colour: 'Black',
+        url: UPLOADED_URL,
       });
-      expect(typeof sentPayload.images[0].url).toBe('string');
 
       // Idempotent retry test with same product ID does not call POST again
       const retryResult = await productService.saveProduct(savedRequest);
@@ -459,7 +488,7 @@ describe('AddProductScreen & product utilities', () => {
       const postCallsAfterRetry = fetchMock.mock.calls.filter(
         call => (call[1] as { method?: string } | undefined)?.method === 'POST',
       );
-      expect(postCallsAfterRetry).toHaveLength(1);
+      expect(postCallsAfterRetry).toHaveLength(2);
 
       // printLabels called with copies = quantity by default (using server-returned variant IDs)
       const saveResult = await saveSpy.mock.results[0].value;
@@ -480,6 +509,86 @@ describe('AddProductScreen & product utilities', () => {
       });
     }
   });
+
+  test.each([
+    { failing: 'product', failingUrl: `${API_BASE_URL}/products` },
+    { failing: 'photo', failingUrl: `${API_BASE_URL}/products/images` },
+  ])(
+    'uploads a photo only on Save, and recovers when the $failing request fails once',
+    async ({ failing, failingUrl }) => {
+      const mockNav = createMockNavigation();
+      const workingFetch = globalThis.fetch as unknown as jest.Mock;
+      let shouldFail = true;
+      (globalThis as { fetch?: unknown }).fetch = jest.fn(
+        async (url: string, init?: { method?: string }) => {
+          if (shouldFail && init?.method === 'POST' && url === failingUrl) {
+            shouldFail = false;
+            return {
+              ok: false,
+              status: 502,
+              text: async () => JSON.stringify({ error: 'Server problem' }),
+            };
+          }
+          return workingFetch(url, init);
+        },
+      );
+      choosePhotoFromGallery('file:///cache/black.jpg');
+      let tree!: ReactTestRenderer.ReactTestRenderer;
+      const press = (testID: string) =>
+        ReactTestRenderer.act(async () => {
+          await tree.root.findByProps({ testID }).props.onPress();
+        });
+
+      try {
+        await ReactTestRenderer.act(async () => {
+          tree = ReactTestRenderer.create(
+            <AuthProvider>
+              <AddProductScreen
+                navigation={mockNav.navigation}
+                route={mockNav.route}
+              />
+            </AuthProvider>,
+          );
+        });
+        await ReactTestRenderer.act(async () => {
+          tree.root
+            .findByProps({ testID: 'product-name-input' })
+            .props.onChangeText('Test Shirt');
+          tree.root
+            .findByProps({ testID: 'product-selling-input' })
+            .props.onChangeText('499');
+        });
+        await press('colours-chip-Black');
+        await press('pick-photo-Black');
+
+        expect(
+          tree.root.findByProps({ testID: 'photo-preview-Black' }).props.source,
+        ).toEqual({ uri: 'file:///cache/black.jpg' });
+        expect(postedUrls()).toEqual([]);
+
+        await press('save-product-button');
+        expect(
+          tree.root.findByProps({ testID: 'submit-error-banner' }),
+        ).toBeTruthy();
+        expect(mockNav.navigation.goBack).not.toHaveBeenCalled();
+
+        await press('save-product-button');
+        expect(mockNav.navigation.goBack).toHaveBeenCalledTimes(1);
+
+        const image = `${API_BASE_URL}/products/images`;
+        const product = `${API_BASE_URL}/products`;
+        expect(postedUrls()).toEqual(
+          failing === 'product'
+            ? [image, product, product]
+            : [image, image, product],
+        );
+      } finally {
+        await ReactTestRenderer.act(async () => {
+          tree?.unmount();
+        });
+      }
+    },
+  );
 
   test('displays server error banner when POST /products fails', async () => {
     (globalThis as { fetch?: unknown }).fetch = jest.fn(async () => ({

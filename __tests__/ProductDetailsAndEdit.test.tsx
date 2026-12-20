@@ -1,6 +1,7 @@
 import React from 'react';
 import { Alert } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
+import { launchImageLibrary } from 'react-native-image-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AuthProvider } from '../src/context/AuthContext';
 import { ProductDetailsScreen } from '../src/screens/ProductDetailsScreen';
@@ -705,4 +706,66 @@ describe('ProductDetailsScreen, EditProductScreen, and change detection (real AP
       });
     }
   }, 15000);
+
+  test('EditProductScreen uploads only the changed photo and keeps the others', async () => {
+    const newUrl = 'https://images.example.com/navy-new.webp';
+    const workingFetch = globalThis.fetch as unknown as jest.Mock;
+    const fetchMock = jest.fn(async (url: string, init?: { method?: string }) =>
+      url === `${API_BASE_URL}/products/images`
+        ? { ok: true, status: 201, json: async () => ({ url: newUrl }) }
+        : workingFetch(url, init),
+    );
+    (globalThis as { fetch?: unknown }).fetch = fetchMock;
+    jest
+      .spyOn(Alert, 'alert')
+      .mockImplementation((_title, _message, buttons) => {
+        buttons?.find(button => button.text === 'Gallery')?.onPress?.();
+      });
+    jest
+      .mocked(launchImageLibrary)
+      .mockResolvedValue({ assets: [{ uri: 'file:///cache/navy.jpg' }] });
+
+    const mockNav = createMockNavigation('EditProduct', TEST_PRODUCT_ID);
+    let tree!: ReactTestRenderer.ReactTestRenderer;
+    try {
+      await ReactTestRenderer.act(async () => {
+        tree = ReactTestRenderer.create(
+          <AuthProvider>
+            <EditProductScreen
+              navigation={mockNav.navigation}
+              route={mockNav.route}
+            />
+          </AuthProvider>,
+        );
+      });
+      for (const testID of ['pick-photo-Navy', 'edit-save-button']) {
+        await ReactTestRenderer.act(async () => {
+          await tree.root.findByProps({ testID }).props.onPress();
+        });
+      }
+
+      const calls = fetchMock.mock.calls as Array<
+        [string, { method?: string; body?: string }?]
+      >;
+      expect(
+        calls.filter(([, init]) => init?.method === 'POST'),
+      ).toHaveLength(1);
+      const putCall = calls.find(([, init]) => init?.method === 'PUT');
+      const body = JSON.parse(
+        putCall?.[1]?.body ?? '{}',
+      ) as UpdateProductApiRequest;
+      expect(body.images).toEqual([
+        { id: 'img-navy', colour: 'Navy', url: newUrl },
+        {
+          id: 'img-white',
+          colour: 'White',
+          url: 'https://example.com/white.jpg',
+        },
+      ]);
+    } finally {
+      await ReactTestRenderer.act(async () => {
+        tree?.unmount();
+      });
+    }
+  });
 });

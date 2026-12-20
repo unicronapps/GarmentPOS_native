@@ -73,6 +73,7 @@ export function EditProductScreen({ navigation, route }: Props) {
     addCustomColour,
     pickPhoto,
     removePhoto,
+    getUploadedPhotoUrl,
     changeQuantity,
     fillAll,
     applyRowFill,
@@ -318,10 +319,31 @@ export function EditProductScreen({ navigation, route }: Props) {
     setErrors({});
 
     try {
-      await updateProduct(diffResult.payload, {
-        accessToken,
-        apiPayload: diffResult.apiPayload,
-      });
+      const { payload, apiPayload } = diffResult;
+      const images = await Promise.all(
+        apiPayload.images.map(async image => ({
+          ...image,
+          url: await getUploadedPhotoUrl(image.url, accessToken),
+        })),
+      );
+      const upsertedImages =
+        payload.product_images_upserted &&
+        (await Promise.all(
+          payload.product_images_upserted.map(async image => ({
+            ...image,
+            image_uri: await getUploadedPhotoUrl(image.image_uri, accessToken),
+          })),
+        ));
+
+      await updateProduct(
+        {
+          ...payload,
+          ...(upsertedImages
+            ? { product_images_upserted: upsertedImages }
+            : {}),
+        },
+        { accessToken, apiPayload: { ...apiPayload, images } },
+      );
       allowLeaveRef.current = true;
       notifySuccess('Changes saved', name.trim());
       if (navigation.canGoBack()) {

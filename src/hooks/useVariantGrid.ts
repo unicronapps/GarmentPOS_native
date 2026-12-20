@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { pickColourPhoto } from '../services/photoPickerService';
+import { isLocalPhoto, uploadProductImage } from '../services/productImageService';
 import { getKnownStoreBarcodes } from '../services/productService';
 import { ProductDetail, VariantCellState } from '../types/product';
 import { generateStoreBarcode, generateUuid } from '../utils/idAndBarcode';
@@ -40,6 +41,8 @@ export function useVariantGrid({
   mode = 'add',
 }: UseVariantGridOptions) {
   const imageIdsByColourRef = useRef<Record<string, string>>({});
+  // Keyed by the photo's address on this phone
+  const photoUploadsRef = useRef(new Map<string, Promise<string>>());
   const knownBarcodesRef = useRef<Set<string>>(new Set());
   const hydratedRef = useRef(mode === 'add');
 
@@ -306,6 +309,28 @@ export function useVariantGrid({
     });
   }, []);
 
+  /**
+   * Server URL of a photo, uploading it if it is still on this phone. Uploads
+   * are remembered so saving again after an error does not repeat them.
+   */
+  const getUploadedPhotoUrl = useCallback(
+    (uri: string, accessToken?: string | null): Promise<string> => {
+      if (!isLocalPhoto(uri)) {
+        return Promise.resolve(uri);
+      }
+      const uploads = photoUploadsRef.current;
+      const existing = uploads.get(uri);
+      if (existing) {
+        return existing;
+      }
+      const upload = uploadProductImage(uri, accessToken);
+      uploads.set(uri, upload);
+      upload.catch(() => uploads.delete(uri));
+      return upload;
+    },
+    [],
+  );
+
   const changeQuantity = useCallback(
     (colour: string, size: string, qtyText: string) => {
       const key = getVariantCellKey(colour, size);
@@ -462,6 +487,7 @@ export function useVariantGrid({
     addCustomColour,
     pickPhoto,
     removePhoto,
+    getUploadedPhotoUrl,
     changeQuantity,
     fillAll,
     applyRowFill,
