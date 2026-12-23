@@ -79,18 +79,25 @@ export async function verifyOtp(
   }
 
   const payload = (await response.json()) as Partial<VerifyOtpResponse>;
-  if (!payload.token || !payload.staff || !payload.store) {
+  const { token, staff, store } = payload;
+  // Every request is scoped by these IDs, so a mismatch must not sign in
+  if (
+    !token ||
+    !staff?.id ||
+    !store?.id ||
+    (staff.store_id && staff.store_id !== store.id)
+  ) {
     throw new Error('Invalid authentication response from server.');
   }
 
   return {
-    storeName: payload.store.name,
-    storeId: payload.store.id,
-    phoneNumber: payload.staff.phone || phone,
-    accessToken: payload.token,
+    storeName: store.name,
+    storeId: store.id,
+    phoneNumber: staff.phone || phone,
+    accessToken: token,
     validPlan: 'ACTIVE',
-    validUpto: resolveTokenExpiryIso(payload.token),
-    staff: payload.staff,
-    store: payload.store,
+    validUpto: resolveTokenExpiryIso(token),
+    staff,
+    store,
   };
 }

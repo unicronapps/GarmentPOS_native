@@ -1,4 +1,4 @@
-import { API_BASE_URL, resolveApiStoreId } from '../config/api';
+import { API_BASE_URL, requireStoreId } from '../config/api';
 import {
   BrandRecord,
   CatalogItem,
@@ -37,7 +37,7 @@ export async function fetchCatalogItems(
   storeId?: string | null,
   accessToken?: string | null,
 ): Promise<CatalogItem[]> {
-  const apiStoreId = resolveApiStoreId(storeId);
+  const apiStoreId = requireStoreId(storeId);
   const query = `store_id=${encodeURIComponent(apiStoreId)}`;
 
   const response = await fetch(`${API_BASE_URL}/${kind}?${query}`, {
@@ -58,7 +58,7 @@ export async function createCatalogItem(
   storeId?: string | null,
   accessToken?: string | null,
 ): Promise<CatalogItem> {
-  const apiStoreId = resolveApiStoreId(storeId);
+  const apiStoreId = requireStoreId(storeId);
   const body: CreateCatalogItemRequest = {
     store_id: apiStoreId,
     name: name.trim(),

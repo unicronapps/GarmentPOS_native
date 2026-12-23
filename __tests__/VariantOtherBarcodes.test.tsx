@@ -7,7 +7,8 @@ import { AuthProvider } from '../src/context/AuthContext';
 import { EditProductScreen } from '../src/screens/EditProductScreen';
 import { ProductDetailsScreen } from '../src/screens/ProductDetailsScreen';
 import { saveAuthSession } from '../src/storage/authStorage';
-import { API_BASE_URL, STATIC_STORE_ID } from '../src/config/api';
+import { API_BASE_URL } from '../src/config/api';
+import { TEST_STORE_ID, TEST_STAFF } from '../jest/testIds';
 import {
   CreateProductApiResponse,
   VariantOtherBarcodeRecord,
@@ -18,7 +19,7 @@ const VARIANT_ID = '651eb611-b7fe-4845-bd46-579c69826255';
 
 const productFixture: CreateProductApiResponse = {
   id: PRODUCT_ID,
-  store_id: STATIC_STORE_ID,
+  store_id: TEST_STORE_ID,
   name: "Men's Crew Neck T-Shirt",
   category: 'T-Shirts',
   brand: 'HouseBrand',
@@ -29,7 +30,7 @@ const productFixture: CreateProductApiResponse = {
   variants: [
     {
       id: VARIANT_ID,
-      store_id: STATIC_STORE_ID,
+      store_id: TEST_STORE_ID,
       product_id: PRODUCT_ID,
       colour: 'Navy',
       size: 'S',
@@ -72,17 +73,18 @@ describe('Variant Other Barcodes management', () => {
     await AsyncStorage.clear();
     await saveAuthSession({
       storeName: 'Demo 1 Garment Store',
-      storeId: STATIC_STORE_ID,
+      storeId: TEST_STORE_ID,
       phoneNumber: '9876543210',
       accessToken: 'jwt-barcode-token',
       validPlan: 'ACTIVE',
       validUpto: '2027-12-31',
+      staff: TEST_STAFF,
     });
 
     otherBarcodesStore = [
       {
         id: 'ob-1',
-        store_id: STATIC_STORE_ID,
+        store_id: TEST_STORE_ID,
         variant_id: VARIANT_ID,
         barcode: '1234567890123',
         created_at: '2026-12-18T13:05:15.243Z',
@@ -94,7 +96,10 @@ describe('Variant Other Barcodes management', () => {
         const url = String(input);
         const method = init?.method ?? 'GET';
 
-        if (method === 'GET' && url === `${API_BASE_URL}/products/${PRODUCT_ID}`) {
+        if (
+          method === 'GET' &&
+          url === `${API_BASE_URL}/products/${PRODUCT_ID}`
+        ) {
           return {
             ok: true,
             status: 200,
@@ -139,7 +144,7 @@ describe('Variant Other Barcodes management', () => {
           }
           const created: VariantOtherBarcodeRecord = {
             id: `ob-${otherBarcodesStore.length + 1}`,
-            store_id: STATIC_STORE_ID,
+            store_id: TEST_STORE_ID,
             variant_id: VARIANT_ID,
             barcode: body.barcode,
             created_at: new Date().toISOString(),
@@ -330,8 +335,7 @@ describe('Variant Other Barcodes management', () => {
 
       const putCall = fetchMock.mock.calls.find(
         call =>
-          String(call[0]) ===
-            `${API_BASE_URL}/products/other-barcodes/ob-1` &&
+          String(call[0]) === `${API_BASE_URL}/products/other-barcodes/ob-1` &&
           (call[1] as RequestInit | undefined)?.method === 'PUT',
       );
       expect(putCall).toBeTruthy();

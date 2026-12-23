@@ -1,7 +1,7 @@
 import {
   API_BASE_URL,
-  resolveApiStoreId,
-  STATIC_STAFF_ID,
+  requireStoreId,
+  requireStaffId,
 } from '../config/api';
 import { BillCartItem, CreateSaleRequest, SaleRecord } from '../types/billing';
 import { buildApiHeaders, extractApiErrorMessage } from './apiHelpers';
@@ -67,8 +67,8 @@ export async function createSale(
   accessToken?: string | null,
 ): Promise<SaleRecord> {
   const payload: CreateSaleRequest = {
-    store_id: resolveApiStoreId(request.store_id),
-    staff_id: request.staff_id ?? STATIC_STAFF_ID,
+    store_id: requireStoreId(request.store_id),
+    staff_id: requireStaffId(request.staff_id),
     ...(request.customer_id ? { customer_id: request.customer_id } : {}),
     items: request.items,
     ...(request.discount !== undefined ? { discount: request.discount } : {}),
@@ -99,7 +99,7 @@ export async function fetchSales(
   customerId?: string,
   accessToken?: string | null,
 ): Promise<SaleRecord[]> {
-  const apiStoreId = resolveApiStoreId(storeId);
+  const apiStoreId = requireStoreId(storeId);
   const queryParts = [`store_id=${encodeURIComponent(apiStoreId)}`];
   if (customerId) {
     queryParts.push(`customer_id=${encodeURIComponent(customerId)}`);

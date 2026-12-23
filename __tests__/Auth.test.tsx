@@ -11,7 +11,15 @@ import {
   loadAuthSession,
   saveAuthSession,
 } from '../src/storage/authStorage';
-import { API_BASE_URL, STATIC_STORE_ID } from '../src/config/api';
+import {
+  API_BASE_URL,
+  MissingSessionError,
+  requireStaffId,
+  requireStoreId,
+} from '../src/config/api';
+import { verifyOtp } from '../src/services/authService';
+import { fetchSales } from '../src/services/salesService';
+import { TEST_STORE_ID } from '../jest/testIds';
 import { StaffProfile, StoreProfile, TenantAuthData } from '../src/types/auth';
 
 const staffFixture: StaffProfile = {
@@ -41,7 +49,7 @@ const JWT_TOKEN =
 
 const sampleSession: TenantAuthData = {
   storeName: 'Silk & Stitch Boutique',
-  storeId: STATIC_STORE_ID,
+  storeId: TEST_STORE_ID,
   phoneNumber: '9876544321',
   accessToken: 'dummy-token-4321-abc',
   validPlan: 'PRO',
@@ -62,6 +70,10 @@ const fullOtpSession: TenantAuthData = {
 describe('Auth OTP flow, global staff/store state, and Bearer token', () => {
   beforeEach(async () => {
     jest.restoreAllMocks();
+    // Before the test token expires, so stored sessions stay valid
+    jest
+      .spyOn(Date, 'now')
+      .mockReturnValue(Date.parse('2026-12-17T06:00:00.000Z'));
     await AsyncStorage.clear();
 
     (globalThis as { fetch?: unknown }).fetch = jest.fn(
@@ -84,7 +96,9 @@ describe('Auth OTP flow, global staff/store state, and Bearer token', () => {
             ok: false,
             status: 404,
             text: async () =>
-              JSON.stringify({ error: 'No staff found with this phone number' }),
+              JSON.stringify({
+                error: 'No staff found with this phone number',
+              }),
           };
         }
 
@@ -111,10 +125,7 @@ describe('Auth OTP flow, global staff/store state, and Bearer token', () => {
           };
         }
 
-        if (
-          url.startsWith(`${API_BASE_URL}/products?`) &&
-          method === 'GET'
-        ) {
+        if (url.startsWith(`${API_BASE_URL}/products?`) && method === 'GET') {
           return {
             ok: true,
             status: 200,
@@ -167,7 +178,9 @@ describe('Auth OTP flow, global staff/store state, and Bearer token', () => {
           .findByProps({ testID: 'send-otp-button' })
           .props.onPress();
       });
-      expect(tree.root.findByProps({ testID: 'auth-error-banner' })).toBeTruthy();
+      expect(
+        tree.root.findByProps({ testID: 'auth-error-banner' }),
+      ).toBeTruthy();
 
       // Unknown phone hits /auth/send-otp and shows 404 server message
       await ReactTestRenderer.act(async () => {
@@ -197,23 +210,31 @@ describe('Auth OTP flow, global staff/store state, and Bearer token', () => {
           .props.onPress();
       });
       expect(tree.root.findByProps({ testID: 'otp-input' })).toBeTruthy();
-      expect(tree.root.findByProps({ testID: 'auth-info-banner' })).toBeTruthy();
+      expect(
+        tree.root.findByProps({ testID: 'auth-info-banner' }),
+      ).toBeTruthy();
 
       // Wrong OTP shows 401 error and does not persist session
       await ReactTestRenderer.act(async () => {
-        tree.root.findByProps({ testID: 'otp-input' }).props.onChangeText('0000');
+        tree.root
+          .findByProps({ testID: 'otp-input' })
+          .props.onChangeText('0000');
       });
       await ReactTestRenderer.act(async () => {
         await tree.root
           .findByProps({ testID: 'verify-otp-button' })
           .props.onPress();
       });
-      expect(tree.root.findByProps({ testID: 'auth-error-banner' })).toBeTruthy();
+      expect(
+        tree.root.findByProps({ testID: 'auth-error-banner' }),
+      ).toBeTruthy();
       expect(await loadAuthSession()).toBeNull();
 
       // Correct OTP signs in, persists JWT/staff/store, and navigates to Home
       await ReactTestRenderer.act(async () => {
-        tree.root.findByProps({ testID: 'otp-input' }).props.onChangeText('1234');
+        tree.root
+          .findByProps({ testID: 'otp-input' })
+          .props.onChangeText('1234');
       });
       await ReactTestRenderer.act(async () => {
         await tree.root
@@ -236,7 +257,9 @@ describe('Auth OTP flow, global staff/store state, and Bearer token', () => {
       const productsCall = fetchMock.mock.calls.find(
         call =>
           String(call[0]) ===
-          `${API_BASE_URL}/products?store_id=${encodeURIComponent(storeFixture.id)}`,
+          `${API_BASE_URL}/products?store_id=${encodeURIComponent(
+            storeFixture.id,
+          )}`,
       );
       expect(productsCall).toBeTruthy();
       expect(
@@ -326,5 +349,79 @@ describe('Auth OTP flow, global staff/store state, and Bearer token', () => {
         tree?.unmount();
       });
     }
+  });
+});
+
+describe('a session belongs to one store only', () => {
+  const NOW = Date.parse('2026-12-17T06:00:00.000Z');
+
+  beforeEach(async () => {
+    jest.restoreAllMocks();
+    jest.spyOn(Date, 'now').mockReturnValue(NOW);
+    await AsyncStorage.clear();
+  });
+
+  test('requests never fall back to a fixed store or staff', () => {
+    expect(() => requireStoreId(undefined)).toThrow(MissingSessionError);
+    expect(() => requireStoreId('  ')).toThrow(MissingSessionError);
+    expect(() => requireStaffId(null)).toThrow(MissingSessionError);
+    expect(requireStoreId(storeFixture.id)).toBe(storeFixture.id);
+  });
+
+  test('an expired session is not restored', async () => {
+    await saveAuthSession({
+      ...fullOtpSession,
+      validUpto: new Date(NOW - 1000).toISOString(),
+    });
+    expect(await loadAuthSession()).toBeNull();
+    expect(await AsyncStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
+  });
+
+  test('sign-in is refused when the staff is from another store', async () => {
+    (globalThis as { fetch?: unknown }).fetch = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        token: JWT_TOKEN,
+        staff: { ...staffFixture, store_id: 'some-other-store' },
+        store: storeFixture,
+      }),
+    }));
+    await expect(verifyOtp('9876543210', '1234')).rejects.toThrow(
+      'Invalid authentication response',
+    );
+  });
+
+  test('a token the server rejects signs the app out', async () => {
+    await saveAuthSession(fullOtpSession);
+    let auth: ReturnType<typeof useAuth> | undefined;
+    function AuthProbe() {
+      auth = useAuth();
+      return null;
+    }
+    let tree!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      tree = ReactTestRenderer.create(
+        <AuthProvider>
+          <AuthProbe />
+        </AuthProvider>,
+      );
+    });
+    expect(auth?.isAuthenticated).toBe(true);
+
+    (globalThis as { fetch?: unknown }).fetch = jest.fn(async () => ({
+      ok: false,
+      status: 401,
+      text: async () => '{"error":"jwt expired"}',
+    }));
+    await ReactTestRenderer.act(async () => {
+      await expect(
+        fetchSales(storeFixture.id, undefined, JWT_TOKEN),
+      ).rejects.toThrow('Please sign in again');
+    });
+
+    expect(auth?.isAuthenticated).toBe(false);
+    expect(await loadAuthSession()).toBeNull();
+    await ReactTestRenderer.act(async () => tree.unmount());
   });
 });

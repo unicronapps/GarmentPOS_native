@@ -7,11 +7,8 @@ import { AuthProvider } from '../src/context/AuthContext';
 import { ProductDetailsScreen } from '../src/screens/ProductDetailsScreen';
 import { EditProductScreen } from '../src/screens/EditProductScreen';
 import { saveAuthSession } from '../src/storage/authStorage';
-import {
-  API_BASE_URL,
-  STATIC_STAFF_ID,
-  STATIC_STORE_ID,
-} from '../src/config/api';
+import { API_BASE_URL } from '../src/config/api';
+import { TEST_STORE_ID, TEST_STAFF_ID, TEST_STAFF } from '../jest/testIds';
 import * as productService from '../src/services/productService';
 import * as labelPrinterService from '../src/services/labelPrinterService';
 import { computeProductUpdateDiff } from '../src/utils/productDiff';
@@ -27,7 +24,7 @@ const TEST_PRODUCT_ID = 'bda29074-035c-4e60-8197-313f94aaae4a';
 function buildServerProductFixture(): CreateProductApiResponse {
   return {
     id: TEST_PRODUCT_ID,
-    store_id: STATIC_STORE_ID,
+    store_id: TEST_STORE_ID,
     name: 'Classic Linen Mandarin Shirt',
     category: 'Shirts',
     brand: 'LinenCraft',
@@ -40,14 +37,14 @@ function buildServerProductFixture(): CreateProductApiResponse {
     images: [
       {
         id: 'img-navy',
-        store_id: STATIC_STORE_ID,
+        store_id: TEST_STORE_ID,
         product_id: TEST_PRODUCT_ID,
         colour: 'Navy',
         url: 'https://example.com/navy.jpg',
       },
       {
         id: 'img-white',
-        store_id: STATIC_STORE_ID,
+        store_id: TEST_STORE_ID,
         product_id: TEST_PRODUCT_ID,
         colour: 'White',
         url: 'https://example.com/white.jpg',
@@ -56,7 +53,7 @@ function buildServerProductFixture(): CreateProductApiResponse {
     variants: [
       {
         id: 'var-navy-s',
-        store_id: STATIC_STORE_ID,
+        store_id: TEST_STORE_ID,
         product_id: TEST_PRODUCT_ID,
         colour: 'Navy',
         size: 'S',
@@ -69,7 +66,7 @@ function buildServerProductFixture(): CreateProductApiResponse {
       },
       {
         id: 'var-navy-m',
-        store_id: STATIC_STORE_ID,
+        store_id: TEST_STORE_ID,
         product_id: TEST_PRODUCT_ID,
         colour: 'Navy',
         size: 'M',
@@ -82,7 +79,7 @@ function buildServerProductFixture(): CreateProductApiResponse {
       },
       {
         id: 'var-white-s',
-        store_id: STATIC_STORE_ID,
+        store_id: TEST_STORE_ID,
         product_id: TEST_PRODUCT_ID,
         colour: 'White',
         size: 'S',
@@ -95,7 +92,7 @@ function buildServerProductFixture(): CreateProductApiResponse {
       },
       {
         id: 'var-white-xl',
-        store_id: STATIC_STORE_ID,
+        store_id: TEST_STORE_ID,
         product_id: TEST_PRODUCT_ID,
         colour: 'White',
         size: 'XL',
@@ -108,7 +105,7 @@ function buildServerProductFixture(): CreateProductApiResponse {
       },
       {
         id: 'var-olive-s',
-        store_id: STATIC_STORE_ID,
+        store_id: TEST_STORE_ID,
         product_id: TEST_PRODUCT_ID,
         colour: 'Olive',
         size: 'S',
@@ -178,11 +175,12 @@ describe('ProductDetailsScreen, EditProductScreen, and change detection (real AP
 
     await saveAuthSession({
       storeName: 'Urban Threads POS',
-      storeId: STATIC_STORE_ID,
+      storeId: TEST_STORE_ID,
       phoneNumber: '9876543210',
       accessToken: 'dummy-token',
       validPlan: 'PRO',
       validUpto: '2027-12-13',
+      staff: TEST_STAFF,
     });
     jest.restoreAllMocks();
 
@@ -192,21 +190,25 @@ describe('ProductDetailsScreen, EditProductScreen, and change detection (real AP
         if (
           method === 'GET' &&
           url ===
-            `${API_BASE_URL}/categories?store_id=${encodeURIComponent(STATIC_STORE_ID)}`
+            `${API_BASE_URL}/categories?store_id=${encodeURIComponent(
+              TEST_STORE_ID,
+            )}`
         ) {
           return {
             ok: true,
             status: 200,
             json: async () => [
-              { id: 'cat-shirts', store_id: STATIC_STORE_ID, name: 'Shirts' },
-              { id: 'cat-kurtas', store_id: STATIC_STORE_ID, name: 'Kurtas' },
+              { id: 'cat-shirts', store_id: TEST_STORE_ID, name: 'Shirts' },
+              { id: 'cat-kurtas', store_id: TEST_STORE_ID, name: 'Kurtas' },
             ],
           };
         }
         if (
           method === 'GET' &&
           url ===
-            `${API_BASE_URL}/brands?store_id=${encodeURIComponent(STATIC_STORE_ID)}`
+            `${API_BASE_URL}/brands?store_id=${encodeURIComponent(
+              TEST_STORE_ID,
+            )}`
         ) {
           return {
             ok: true,
@@ -214,18 +216,21 @@ describe('ProductDetailsScreen, EditProductScreen, and change detection (real AP
             json: async () => [
               {
                 id: 'brand-linen',
-                store_id: STATIC_STORE_ID,
+                store_id: TEST_STORE_ID,
                 name: 'LinenCraft',
               },
               {
                 id: 'brand-house',
-                store_id: STATIC_STORE_ID,
+                store_id: TEST_STORE_ID,
                 name: 'HouseBrand',
               },
             ],
           };
         }
-        if (method === 'GET' && url === `${API_BASE_URL}/products/${TEST_PRODUCT_ID}`) {
+        if (
+          method === 'GET' &&
+          url === `${API_BASE_URL}/products/${TEST_PRODUCT_ID}`
+        ) {
           return {
             ok: true,
             status: 200,
@@ -239,8 +244,13 @@ describe('ProductDetailsScreen, EditProductScreen, and change detection (real AP
             text: async () => JSON.stringify({ detail: 'Not found' }),
           };
         }
-        if (method === 'PUT' && url === `${API_BASE_URL}/products/${TEST_PRODUCT_ID}`) {
-          const body = JSON.parse(init?.body ?? '{}') as UpdateProductApiRequest;
+        if (
+          method === 'PUT' &&
+          url === `${API_BASE_URL}/products/${TEST_PRODUCT_ID}`
+        ) {
+          const body = JSON.parse(
+            init?.body ?? '{}',
+          ) as UpdateProductApiRequest;
           serverProduct = {
             ...serverProduct,
             name: body.name,
@@ -298,9 +308,7 @@ describe('ProductDetailsScreen, EditProductScreen, and change detection (real AP
         quantityText: String(v.stock_qty),
         disabled: !v.is_active,
         mrpOverride:
-          v.mrp !== detail.product.mrp && v.mrp !== null
-            ? String(v.mrp)
-            : '',
+          v.mrp !== detail.product.mrp && v.mrp !== null ? String(v.mrp) : '',
         sellingPriceOverride:
           v.selling_price !== detail.product.selling_price
             ? String(v.selling_price)
@@ -329,6 +337,7 @@ describe('ProductDetailsScreen, EditProductScreen, and change detection (real AP
       photosByColour: basePhotos,
       cells: baseCells,
       getOrCreateImageId: (c: string) => `img-${c}`,
+      staffId: TEST_STAFF_ID,
     };
 
     const unchanged = computeProductUpdateDiff(detail, baseInput);
@@ -467,7 +476,10 @@ describe('ProductDetailsScreen, EditProductScreen, and change detection (real AP
   }, 15000);
 
   test('ProductDetailsScreen renders not-found state on 404', async () => {
-    const notFoundNav = createMockNavigation('ProductDetails', 'does-not-exist');
+    const notFoundNav = createMockNavigation(
+      'ProductDetails',
+      'does-not-exist',
+    );
     let notFoundTree!: ReactTestRenderer.ReactTestRenderer;
     try {
       await ReactTestRenderer.act(async () => {
@@ -677,8 +689,8 @@ describe('ProductDetailsScreen, EditProductScreen, and change detection (real AP
       expect(putCall).toBeTruthy();
       expect(putCall?.[0]).toBe(`${API_BASE_URL}/products/${TEST_PRODUCT_ID}`);
       const putBody = JSON.parse(putCall?.[1].body) as UpdateProductApiRequest;
-      expect(putBody.store_id).toBe(STATIC_STORE_ID);
-      expect(putBody.staff_id).toBe(STATIC_STAFF_ID);
+      expect(putBody.store_id).toBe(TEST_STORE_ID);
+      expect(putBody.staff_id).toBe(TEST_STAFF_ID);
       expect(putBody.category).toBe('Kurtas');
       expect(putBody.category_id).toBe('cat-kurtas');
       expect(putBody.brand).toBe('HouseBrand');
@@ -747,9 +759,9 @@ describe('ProductDetailsScreen, EditProductScreen, and change detection (real AP
       const calls = fetchMock.mock.calls as Array<
         [string, { method?: string; body?: string }?]
       >;
-      expect(
-        calls.filter(([, init]) => init?.method === 'POST'),
-      ).toHaveLength(1);
+      expect(calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(
+        1,
+      );
       const putCall = calls.find(([, init]) => init?.method === 'PUT');
       const body = JSON.parse(
         putCall?.[1]?.body ?? '{}',

@@ -1,4 +1,4 @@
-import { API_BASE_URL, resolveApiStoreId } from '../config/api';
+import { API_BASE_URL, requireStoreId } from '../config/api';
 import {
   CreateCustomerRequest,
   CustomerRecord,
@@ -10,7 +10,7 @@ export async function fetchCustomers(
   storeId?: string | null,
   accessToken?: string | null,
 ): Promise<CustomerRecord[]> {
-  const apiStoreId = resolveApiStoreId(storeId);
+  const apiStoreId = requireStoreId(storeId);
   const query = `store_id=${encodeURIComponent(apiStoreId)}`;
 
   const response = await fetch(`${API_BASE_URL}/customers?${query}`, {
@@ -31,7 +31,7 @@ export async function searchCustomersByPhone(
   storeId?: string | null,
   accessToken?: string | null,
 ): Promise<CustomerRecord[]> {
-  const apiStoreId = resolveApiStoreId(storeId);
+  const apiStoreId = requireStoreId(storeId);
   const trimmedPhone = phone.trim();
   const query = `store_id=${encodeURIComponent(apiStoreId)}&phone=${encodeURIComponent(trimmedPhone)}`;
 
@@ -76,7 +76,7 @@ export async function createCustomer(
   accessToken?: string | null,
 ): Promise<CustomerRecord> {
   const requestBody: CreateCustomerRequest = {
-    store_id: resolveApiStoreId(payload.store_id),
+    store_id: requireStoreId(payload.store_id),
     phone: payload.phone.trim(),
     name: payload.name?.trim() || null,
   };

@@ -69,6 +69,13 @@ export function SettingsScreen({ navigation }: Props = {}) {
               description="Bluetooth printers for bills and labels"
               onPress={() => navigation.navigate('Printers')}
             />
+            <LinkRow
+              testID="settings-bill-template-button"
+              icon="receipt-text-outline"
+              title="Bill template"
+              description="Header and footer lines on your bills"
+              onPress={() => navigation.navigate('BillTemplate')}
+            />
           </View>
         ) : null}
 

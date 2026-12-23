@@ -1,7 +1,8 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { API_BASE_URL, STATIC_STORE_ID } from '../src/config/api';
+import { API_BASE_URL } from '../src/config/api';
+import { TEST_STORE_ID, TEST_STAFF } from '../jest/testIds';
 import { AuthProvider } from '../src/context/AuthContext';
 import { BillsTabScreen } from '../src/screens/BillsTabScreen';
 import { HomeScreen } from '../src/screens/HomeScreen';
@@ -23,7 +24,7 @@ const sales = [
   { id: 'today-2', bill_no: 4, total: '500.00', created_at: noonDaysAgo(0) },
 ].map(sale => ({
   ...sale,
-  store_id: STATIC_STORE_ID,
+  store_id: TEST_STORE_ID,
   customer_id: null,
   staff_id: 'staff-1',
   subtotal: sale.total,
@@ -34,7 +35,7 @@ const sales = [
 function product(id: string, name: string, category: string, stock: number[]) {
   return {
     id,
-    store_id: STATIC_STORE_ID,
+    store_id: TEST_STORE_ID,
     name,
     category,
     brand: null,
@@ -75,11 +76,12 @@ describe('Home, Products and the Bills tab', () => {
     await AsyncStorage.clear();
     await saveAuthSession({
       storeName: 'Urban Threads',
-      storeId: STATIC_STORE_ID,
+      storeId: TEST_STORE_ID,
       phoneNumber: '9876543210',
       accessToken: 'dummy-token',
       validPlan: 'PRO',
       validUpto: '2027-12-13',
+      staff: TEST_STAFF,
     });
     fetchMock = jest.fn(async (url: string) => {
       const detail = products.find(

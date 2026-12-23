@@ -9,13 +9,17 @@ import { SearchByBarcodeScreen } from '../src/screens/SearchByBarcodeScreen';
 import { BarcodeVariantDetailsScreen } from '../src/screens/BarcodeVariantDetailsScreen';
 import { RootStackParamList } from '../src/navigation/types';
 import { saveAuthSession } from '../src/storage/authStorage';
-import { API_BASE_URL, STATIC_STORE_ID } from '../src/config/api';
+import { API_BASE_URL } from '../src/config/api';
+import { TEST_STORE_ID, TEST_STAFF } from '../jest/testIds';
 import {
   ApiVariantByBarcodeResponse,
   CreateProductApiResponse,
 } from '../src/types/product';
 
-type ScreenProps = NativeStackScreenProps<RootStackParamList, 'SearchByBarcode'>;
+type ScreenProps = NativeStackScreenProps<
+  RootStackParamList,
+  'SearchByBarcode'
+>;
 
 const PRODUCT_ID = '5e5ecac6-2841-43c6-ad5d-4186ab8dc2a0';
 const VARIANT_ID = 'ad48c885-308f-4d1d-9585-5b46415f73bf';
@@ -24,7 +28,7 @@ const OTHER_VARIANT_ID = 'bd48c885-308f-4d1d-9585-5b46415f7399';
 const variantFixture: ApiVariantByBarcodeResponse = {
   id: VARIANT_ID,
   product_id: PRODUCT_ID,
-  store_id: STATIC_STORE_ID,
+  store_id: TEST_STORE_ID,
   size: 'M',
   colour: 'Black',
   barcode: '8901234567890',
@@ -41,7 +45,7 @@ const variantFixture: ApiVariantByBarcodeResponse = {
 
 const fullProductFixture: CreateProductApiResponse = {
   id: PRODUCT_ID,
-  store_id: STATIC_STORE_ID,
+  store_id: TEST_STORE_ID,
   name: "Men's Crew Neck T-Shirt",
   category: 'T-Shirts',
   brand: 'HouseBrand',
@@ -51,14 +55,14 @@ const fullProductFixture: CreateProductApiResponse = {
   images: [
     {
       id: 'img-black',
-      store_id: STATIC_STORE_ID,
+      store_id: TEST_STORE_ID,
       product_id: PRODUCT_ID,
       colour: 'Black',
       url: 'https://example.com/black.jpg',
     },
     {
       id: 'img-white',
-      store_id: STATIC_STORE_ID,
+      store_id: TEST_STORE_ID,
       product_id: PRODUCT_ID,
       colour: 'White',
       url: 'https://example.com/white.jpg',
@@ -67,7 +71,7 @@ const fullProductFixture: CreateProductApiResponse = {
   variants: [
     {
       id: VARIANT_ID,
-      store_id: STATIC_STORE_ID,
+      store_id: TEST_STORE_ID,
       product_id: PRODUCT_ID,
       size: 'M',
       colour: 'Black',
@@ -80,7 +84,7 @@ const fullProductFixture: CreateProductApiResponse = {
     },
     {
       id: OTHER_VARIANT_ID,
-      store_id: STATIC_STORE_ID,
+      store_id: TEST_STORE_ID,
       product_id: PRODUCT_ID,
       size: 'XL',
       colour: 'White',
@@ -127,11 +131,12 @@ describe('SearchByBarcodeScreen', () => {
     await AsyncStorage.clear();
     await saveAuthSession({
       storeName: 'Urban Threads POS',
-      storeId: STATIC_STORE_ID,
+      storeId: TEST_STORE_ID,
       phoneNumber: '9876543210',
       accessToken: 'search-token',
       validPlan: 'PRO',
       validUpto: '2027-12-31',
+      staff: TEST_STAFF,
     });
 
     (globalThis as { fetch?: unknown }).fetch = jest.fn(
@@ -139,7 +144,9 @@ describe('SearchByBarcodeScreen', () => {
         const url = String(input);
         if (
           url ===
-          `${API_BASE_URL}/products/variants/by-barcode?store_id=${encodeURIComponent(STATIC_STORE_ID)}&barcode=8901234567890`
+          `${API_BASE_URL}/products/variants/by-barcode?store_id=${encodeURIComponent(
+            TEST_STORE_ID,
+          )}&barcode=8901234567890`
         ) {
           return {
             ok: true,
@@ -215,7 +222,9 @@ describe('SearchByBarcodeScreen', () => {
       });
 
       expect(fetchMock).toHaveBeenCalledWith(
-        `${API_BASE_URL}/products/variants/by-barcode?store_id=${encodeURIComponent(STATIC_STORE_ID)}&barcode=8901234567890`,
+        `${API_BASE_URL}/products/variants/by-barcode?store_id=${encodeURIComponent(
+          TEST_STORE_ID,
+        )}&barcode=8901234567890`,
         expect.objectContaining({
           method: 'GET',
           headers: expect.objectContaining({

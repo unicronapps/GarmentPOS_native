@@ -1,7 +1,7 @@
 import {
   API_BASE_URL,
-  resolveApiStoreId,
-  STATIC_STAFF_ID,
+  requireStoreId,
+  requireStaffId,
 } from '../config/api';
 import {
   ApiVariantByBarcodeResponse,
@@ -108,7 +108,7 @@ export async function fetchProducts(
   storeId?: string | null,
   accessToken?: string | null,
 ): Promise<ProductSummary[]> {
-  const apiStoreId = resolveApiStoreId(storeId);
+  const apiStoreId = requireStoreId(storeId);
   const url = `${API_BASE_URL}/products?store_id=${encodeURIComponent(
     apiStoreId,
   )}`;
@@ -236,7 +236,7 @@ export function fetchStoreProductDetails(
   accessToken?: string | null,
   fresh = false,
 ): Promise<ProductDetail[]> {
-  const apiStoreId = resolveApiStoreId(storeId);
+  const apiStoreId = requireStoreId(storeId);
   const key = `${apiStoreId}|${accessToken ?? ''}`;
   if (
     !fresh &&
@@ -272,7 +272,7 @@ export async function fetchVariantByBarcode(
   storeId?: string | null,
   accessToken?: string | null,
 ): Promise<ApiVariantByBarcodeResponse | null> {
-  const apiStoreId = resolveApiStoreId(storeId);
+  const apiStoreId = requireStoreId(storeId);
   const query = `store_id=${encodeURIComponent(
     apiStoreId,
   )}&barcode=${encodeURIComponent(barcode.trim())}`;
@@ -308,8 +308,8 @@ export async function saveProduct(
     };
   }
 
-  const apiStoreId = resolveApiStoreId(request.product.store_id);
-  const apiStaffId = options?.staffId ?? STATIC_STAFF_ID;
+  const apiStoreId = requireStoreId(request.product.store_id);
+  const apiStaffId = requireStaffId(options?.staffId);
   const resolvedLowStockLevel = options?.lowStockLevel ?? 3;
   const stockQtyByVariantId = new Map<string, number>();
   for (const movement of request.stock_movements) {
@@ -501,7 +501,7 @@ export async function fetchStockMovements({
   variantId,
   accessToken,
 }: FetchStockMovementsParams): Promise<StockMovementItem[]> {
-  const apiStoreId = resolveApiStoreId(storeId);
+  const apiStoreId = requireStoreId(storeId);
   const queryParts = [`store_id=${encodeURIComponent(apiStoreId)}`];
 
   if (variantId) {

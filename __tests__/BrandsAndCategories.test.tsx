@@ -7,7 +7,8 @@ import { AuthProvider } from '../src/context/AuthContext';
 import { BrandsAndCategoriesScreen } from '../src/screens/BrandsAndCategoriesScreen';
 import { RootStackParamList } from '../src/navigation/types';
 import { saveAuthSession } from '../src/storage/authStorage';
-import { API_BASE_URL, STATIC_STORE_ID } from '../src/config/api';
+import { API_BASE_URL } from '../src/config/api';
+import { TEST_STORE_ID, TEST_STAFF } from '../jest/testIds';
 import { CatalogItem } from '../src/types/catalog';
 
 type ScreenProps = NativeStackScreenProps<
@@ -15,9 +16,7 @@ type ScreenProps = NativeStackScreenProps<
   'BrandsAndCategories'
 >;
 
-function createMockNavigation(
-  initialTab?: 'categories' | 'brands',
-): {
+function createMockNavigation(initialTab?: 'categories' | 'brands'): {
   navigation: ScreenProps['navigation'];
   route: ScreenProps['route'];
 } {
@@ -45,19 +44,20 @@ describe('BrandsAndCategoriesScreen', () => {
     await AsyncStorage.clear();
     await saveAuthSession({
       storeName: 'Urban Threads POS',
-      storeId: STATIC_STORE_ID,
+      storeId: TEST_STORE_ID,
       phoneNumber: '9876543210',
       accessToken: 'test-token',
       validPlan: 'PRO',
       validUpto: '2027-12-31',
+      staff: TEST_STAFF,
     });
 
     categoriesStore = [
-      { id: 'cat-1', store_id: STATIC_STORE_ID, name: 'T-Shirts' },
-      { id: 'cat-2', store_id: STATIC_STORE_ID, name: 'Jeans' },
+      { id: 'cat-1', store_id: TEST_STORE_ID, name: 'T-Shirts' },
+      { id: 'cat-2', store_id: TEST_STORE_ID, name: 'Jeans' },
     ];
     brandsStore = [
-      { id: 'brand-1', store_id: STATIC_STORE_ID, name: 'HouseBrand' },
+      { id: 'brand-1', store_id: TEST_STORE_ID, name: 'HouseBrand' },
     ];
 
     (globalThis as unknown as { fetch: jest.Mock }).fetch = jest.fn(
@@ -67,7 +67,9 @@ describe('BrandsAndCategoriesScreen', () => {
 
         if (
           url ===
-            `${API_BASE_URL}/categories?store_id=${encodeURIComponent(STATIC_STORE_ID)}` &&
+            `${API_BASE_URL}/categories?store_id=${encodeURIComponent(
+              TEST_STORE_ID,
+            )}` &&
           method === 'GET'
         ) {
           return {
@@ -79,7 +81,9 @@ describe('BrandsAndCategoriesScreen', () => {
 
         if (
           url ===
-            `${API_BASE_URL}/brands?store_id=${encodeURIComponent(STATIC_STORE_ID)}` &&
+            `${API_BASE_URL}/brands?store_id=${encodeURIComponent(
+              TEST_STORE_ID,
+            )}` &&
           method === 'GET'
         ) {
           return {
@@ -125,10 +129,7 @@ describe('BrandsAndCategoriesScreen', () => {
           };
         }
 
-        if (
-          url.startsWith(`${API_BASE_URL}/categories/`) &&
-          method === 'PUT'
-        ) {
+        if (url.startsWith(`${API_BASE_URL}/categories/`) && method === 'PUT') {
           const id = decodeURIComponent(url.split('/').pop() ?? '');
           const body = JSON.parse(String(init?.body)) as { name: string };
           const idx = categoriesStore.findIndex(item => item.id === id);
@@ -177,7 +178,8 @@ describe('BrandsAndCategoriesScreen', () => {
               status: 409,
               text: async () =>
                 JSON.stringify({
-                  detail: 'Cannot delete brand while products still reference it.',
+                  detail:
+                    'Cannot delete brand while products still reference it.',
                 }),
             };
           }
@@ -273,7 +275,9 @@ describe('BrandsAndCategoriesScreen', () => {
         tree.root.findAllByProps({ testID: 'catalog-suggestion-T-Shirts' }),
       ).toHaveLength(0);
       await ReactTestRenderer.act(async () => {
-        tree.root.findByProps({ testID: 'catalog-suggestion-Sarees' }).props.onPress();
+        tree.root
+          .findByProps({ testID: 'catalog-suggestion-Sarees' })
+          .props.onPress();
       });
       expect(
         tree.root.findByProps({ testID: 'catalog-add-input' }).props.value,
@@ -302,7 +306,7 @@ describe('BrandsAndCategoriesScreen', () => {
       );
       expect(postCall).toBeTruthy();
       expect(JSON.parse(String((postCall![1] as RequestInit).body))).toEqual({
-        store_id: STATIC_STORE_ID,
+        store_id: TEST_STORE_ID,
         name: 'Kurtas',
       });
 
@@ -432,7 +436,7 @@ describe('BrandsAndCategoriesScreen', () => {
       expect(
         JSON.parse(String((postBrandCall![1] as RequestInit).body)),
       ).toEqual({
-        store_id: STATIC_STORE_ID,
+        store_id: TEST_STORE_ID,
         name: 'LinenClub',
       });
 

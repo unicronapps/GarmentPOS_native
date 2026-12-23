@@ -5,7 +5,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { BarcodeScannerPanel } from '../components/billing/BarcodeScannerPanel';
 import { FormField, useHeaderOffset } from '../components/ui';
-import { STATIC_STORE_ID } from '../config/api';
 import { useAuth } from '../context/AuthContext';
 import { RootStackParamList } from '../navigation/types';
 import { fetchVariantByBarcode } from '../services/productService';
@@ -18,7 +17,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'SearchByBarcode'>;
 export function SearchByBarcodeScreen({ navigation }: Props) {
   const headerOffset = useHeaderOffset();
   const { tenant, store, accessToken } = useAuth();
-  const storeId = store?.id ?? tenant?.storeId ?? STATIC_STORE_ID;
+  const storeId = store?.id ?? tenant?.storeId ?? '';
 
   const [barcodeInput, setBarcodeInput] = useState('');
   const [isSearching, setIsSearching] = useState(false);

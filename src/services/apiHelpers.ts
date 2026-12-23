@@ -12,9 +12,20 @@ export function buildApiHeaders(
   return headers;
 }
 
+let unauthorizedHandler: (() => void) | null = null;
+
+/** Called when the server rejects the token, so the app can sign out. */
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
 export async function extractApiErrorMessage(
   response: Response,
 ): Promise<string> {
+  if (response.status === 401) {
+    unauthorizedHandler?.();
+    return 'Your session has ended. Please sign in again.';
+  }
   try {
     const raw = await response.text();
     if (!raw) {

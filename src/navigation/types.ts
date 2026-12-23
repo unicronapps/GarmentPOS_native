@@ -16,6 +16,7 @@ export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList>;
   Settings: undefined;
   Printers: undefined;
+  BillTemplate: undefined;
   Details: undefined;
   AddProduct: undefined;
   ProductDetails: { productId: string };

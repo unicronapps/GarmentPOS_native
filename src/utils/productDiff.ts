@@ -1,4 +1,4 @@
-import { resolveApiStoreId, STATIC_STAFF_ID } from '../config/api';
+import { requireStaffId, requireStoreId } from '../config/api';
 import {
   ProductChanges,
   ProductDetail,
@@ -44,7 +44,7 @@ export function computeProductUpdateDiff(
   input: ProductDiffFormInput,
 ): ProductDiffResult {
   const productId = original.product.id;
-  const storeId = resolveApiStoreId(original.product.store_id);
+  const storeId = requireStoreId(original.product.store_id);
   const now = new Date().toISOString();
 
   const nextName = input.name.trim();
@@ -295,7 +295,7 @@ export function computeProductUpdateDiff(
 
   const apiPayload: UpdateProductApiRequest = {
     store_id: storeId,
-    staff_id: input.staffId ?? STATIC_STAFF_ID,
+    staff_id: requireStaffId(input.staffId),
     name: nextName,
     category: nextCategory,
     brand: nextBrand,

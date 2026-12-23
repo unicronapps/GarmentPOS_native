@@ -1,7 +1,7 @@
 import {
   API_BASE_URL,
-  resolveApiStoreId,
-  STATIC_STAFF_ID,
+  requireStoreId,
+  requireStaffId,
 } from '../config/api';
 import { CreateReturnRequest, ReturnRecord } from '../types/billing';
 import { buildApiHeaders, extractApiErrorMessage } from './apiHelpers';
@@ -15,8 +15,8 @@ export async function createReturn(
   accessToken?: string | null,
 ): Promise<ReturnRecord> {
   const payload: CreateReturnRequest = {
-    store_id: resolveApiStoreId(request.store_id),
-    staff_id: request.staff_id ?? STATIC_STAFF_ID,
+    store_id: requireStoreId(request.store_id),
+    staff_id: requireStaffId(request.staff_id),
     sale_id: request.sale_id,
     ...(request.reason?.trim() ? { reason: request.reason.trim() } : {}),
     refund_method: request.refund_method,
@@ -44,7 +44,7 @@ export async function fetchReturns(
   },
   accessToken?: string | null,
 ): Promise<ReturnRecord[]> {
-  const apiStoreId = resolveApiStoreId(params.storeId);
+  const apiStoreId = requireStoreId(params.storeId);
   const queryParts = [`store_id=${encodeURIComponent(apiStoreId)}`];
   if (params.saleId) {
     queryParts.push(`sale_id=${encodeURIComponent(params.saleId)}`);

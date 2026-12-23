@@ -68,6 +68,12 @@ function isValidTenantAuthData(value: unknown): value is TenantAuthData {
   return true;
 }
 
+/** A token past its expiry would only fail, so the session is dropped. */
+function isExpired(validUpto: string): boolean {
+  const expiresAt = Date.parse(validUpto);
+  return Number.isFinite(expiresAt) && expiresAt <= Date.now();
+}
+
 export async function saveAuthSession(data: TenantAuthData): Promise<void> {
   const payload: TenantAuthData = {
     storeName: data.storeName,
@@ -90,7 +96,7 @@ export async function loadAuthSession(): Promise<TenantAuthData | null> {
     }
 
     const parsed: unknown = JSON.parse(raw);
-    if (!isValidTenantAuthData(parsed)) {
+    if (!isValidTenantAuthData(parsed) || isExpired(parsed.validUpto)) {
       await AsyncStorage.removeItem(AUTH_STORAGE_KEY);
       return null;
     }

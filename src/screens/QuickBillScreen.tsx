@@ -1,13 +1,19 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, ScrollView, StyleSheet, View } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { Button, Divider, IconButton, Text } from 'react-native-paper';
+import { Button, Divider, Text } from 'react-native-paper';
 import { CustomerFields } from '../components/billing/CustomerFields';
 import {
   PaymentMethodPicker,
   UpiQr,
 } from '../components/billing/PaymentDetails';
 import { QuickBillKeypad } from '../components/billing/QuickBillKeypad';
+import {
+  QuickBillFormatTip,
+  QuickBillHint,
+  QuickBillLine,
+  usePulse,
+} from '../components/billing/QuickBillParts';
 import {
   AppModal,
   FormField,
@@ -16,14 +22,13 @@ import {
   Section,
   SellButton,
 } from '../components/ui';
-import { STATIC_STAFF_ID, STATIC_STORE_ID } from '../config/api';
 import { useAuth } from '../context/AuthContext';
 import { useBillCustomer } from '../hooks/useBillCustomer';
 import { useDiscardWarning } from '../hooks/useDiscardWarning';
 import { useKeyboardVisible } from '../hooks/useKeyboardVisible';
 import { RootStackParamList } from '../navigation/types';
 import { createSale } from '../services/salesService';
-import { colors, spacing } from '../theme';
+import { colors, fontFamily, radius, spacing } from '../theme';
 import { layout } from '../theme/layout';
 import { CustomSaleItemRequest, PaymentMethod } from '../types/billing';
 import { notifyError } from '../utils/feedback';
@@ -42,8 +47,9 @@ type Props = NativeStackScreenProps<RootStackParamList, 'QuickBill'>;
 /** Bill typed like a calculation, without picking any products. */
 export function QuickBillScreen({ navigation }: Props) {
   const { tenant, staff, store, accessToken } = useAuth();
-  const storeId = store?.id ?? tenant?.storeId ?? STATIC_STORE_ID;
-  const staffId = staff?.id ?? STATIC_STAFF_ID;
+  // Empty when signed out: the services then refuse to send the request
+  const storeId = store?.id ?? tenant?.storeId ?? '';
+  const staffId = staff?.id ?? '';
 
   const submitLockRef = useRef(false);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -130,6 +136,10 @@ export function QuickBillScreen({ navigation }: Props) {
       : [],
   );
   const canSubmit = items.length > 0 && bill.total > 0 && !bill.error;
+  const itemCount = bill.terms.filter(term => term.kind === 'item').length;
+  // Bumps when a line is added, and when the total changes
+  const countScale = usePulse(itemCount);
+  const totalScale = usePulse(bill.total);
 
   const handleCheckout = async () => {
     if (submitLockRef.current || !canSubmit) {
@@ -183,16 +193,30 @@ export function QuickBillScreen({ navigation }: Props) {
           ) : null}
           {!keyboardVisible ? (
             <>
-              <Text
-                variant="titleLarge"
-                numberOfLines={1}
-                ellipsizeMode="head"
-                style={[styles.calculation, !text && styles.placeholder]}
-                testID="quick-bill-text"
-              >
-                {text ? formatQuickBillText(text) : 'Price × quantity'}
-              </Text>
-              <QuickBillKeypad disabled={isSubmitting} onKey={handleKey} />
+              <View style={styles.calculator}>
+                <View style={styles.display}>
+                  <QuickBillFormatTip />
+                  <Text
+                    variant="headlineSmall"
+                    numberOfLines={1}
+                    ellipsizeMode="head"
+                    style={[styles.calculation, !text && styles.placeholder]}
+                    testID="quick-bill-text"
+                  >
+                    {text ? formatQuickBillText(text) : 'e.g. 312 × 2 + 150'}
+                  </Text>
+                  <Animated.Text
+                    numberOfLines={1}
+                    style={[
+                      styles.result,
+                      { transform: [{ scale: totalScale }] },
+                    ]}
+                  >
+                    = {formatMoney(bill.total)}
+                  </Animated.Text>
+                </View>
+                <QuickBillKeypad disabled={isSubmitting} onKey={handleKey} />
+              </View>
               <PaymentMethodPicker
                 method={paymentMethod}
                 disabled={isSubmitting}
@@ -264,65 +288,48 @@ export function QuickBillScreen({ navigation }: Props) {
 
       {bill.terms.length > 0 ? (
         <Section style={styles.lines}>
+          <View style={styles.linesHeader}>
+            <Text variant="labelLarge" style={layout.secondary}>
+              Price × Qty
+            </Text>
+            <Animated.View
+              style={[styles.count, { transform: [{ scale: countScale }] }]}
+            >
+              <Text variant="labelMedium" style={styles.countText}>
+                {itemCount} {itemCount === 1 ? 'item' : 'items'}
+              </Text>
+            </Animated.View>
+          </View>
+          <Divider />
           <View onLayout={scrollToEnd}>
-            {bill.terms.map((term, index) => {
-              const isItem = term.kind === 'item';
-              const name = names[index];
-              return (
-                <View key={index}>
-                  {index > 0 ? <Divider /> : null}
-                  <View style={styles.line}>
-                    <Pressable
-                      testID={`quick-line-${index}`}
-                      accessibilityRole={isItem ? 'button' : undefined}
-                      accessibilityHint={isItem ? 'Change the name' : undefined}
-                      disabled={!isItem || isSubmitting}
-                      style={styles.lineName}
-                      onPress={() => setNaming({ index, text: name ?? '' })}
-                    >
-                      <Text
-                        variant="titleSmall"
-                        numberOfLines={1}
-                        style={name || !isItem ? layout.bold : styles.addName}
-                      >
-                        {isItem ? name || 'Add name' : 'Discount'}
-                      </Text>
-                      {isItem || term.percent !== null ? (
-                        <Text variant="bodySmall" style={layout.muted}>
-                          {isItem
-                            ? `${term.qty} × ${formatMoney(term.unitPrice)}`
-                            : `${term.percent}% off`}
-                        </Text>
-                      ) : null}
-                    </Pressable>
-                    <Text
-                      variant="titleSmall"
-                      style={[layout.amount, !isItem && styles.discount]}
-                    >
-                      {isItem ? '' : '-'}
-                      {formatMoney(term.amount)}
-                    </Text>
-                    <IconButton
-                      testID={`quick-line-remove-${index}`}
-                      icon="close"
-                      size={18}
-                      iconColor={colors.textMuted}
-                      style={styles.remove}
-                      accessibilityLabel="Remove line"
-                      disabled={
-                        isSubmitting ||
-                        // A calculation cannot start with a discount
-                        (index === 0 && bill.terms[1]?.kind === 'discount')
-                      }
-                      onPress={() => handleRemove(index)}
-                    />
-                  </View>
-                </View>
-              );
-            })}
+            {bill.terms.map((term, index) => (
+              <QuickBillLine
+                key={index}
+                term={term}
+                index={index}
+                itemNumber={
+                  bill.terms
+                    .slice(0, index + 1)
+                    .filter(t => t.kind === 'item').length
+                }
+                name={names[index]}
+                disabled={isSubmitting}
+                removeDisabled={
+                  isSubmitting ||
+                  // A calculation cannot start with a discount
+                  (index === 0 && bill.terms[1]?.kind === 'discount')
+                }
+                onRename={() =>
+                  setNaming({ index, text: names[index] ?? '' })
+                }
+                onRemove={() => handleRemove(index)}
+              />
+            ))}
           </View>
         </Section>
-      ) : null}
+      ) : (
+        <QuickBillHint />
+      )}
 
       {paymentMethod === 'upi' && canSubmit ? (
         <View onLayout={scrollToEnd}>
@@ -340,23 +347,54 @@ export function QuickBillScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   footer: { flex: 1, gap: spacing.sm },
   footerRow: { ...layout.row, gap: spacing.md },
+  calculator: {
+    gap: spacing.sm,
+    padding: spacing.sm,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  display: {
+    gap: 2,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.md,
+    backgroundColor: colors.ink,
+  },
   calculation: {
     textAlign: 'right',
     fontWeight: '700',
-    color: colors.text,
+    color: colors.onInk,
     fontVariant: ['tabular-nums'],
   },
-  placeholder: { color: colors.textMuted, fontWeight: '500' },
+  placeholder: { color: colors.onInkMuted, fontWeight: '500' },
+  result: {
+    alignSelf: 'flex-end',
+    fontFamily,
+    fontSize: 15,
+    lineHeight: 20,
+    fontWeight: '700',
+    color: colors.accent,
+    fontVariant: ['tabular-nums'],
+  },
   total: {
     fontWeight: '800',
     color: colors.text,
     fontVariant: ['tabular-nums'],
   },
   create: { minWidth: 160 },
-  lines: { padding: 0, gap: 0 },
-  line: { ...layout.row, minHeight: 48, paddingLeft: spacing.md },
-  lineName: { flex: 1, minHeight: 48, justifyContent: 'center' },
-  addName: { color: colors.primary },
-  discount: { color: colors.danger },
-  remove: { margin: 0, width: 44, height: 44 },
+  lines: { padding: 0, gap: 0, overflow: 'hidden' },
+  linesHeader: {
+    ...layout.rowBetween,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  count: {
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primaryContainer,
+  },
+  countText: { fontWeight: '700', color: colors.onPrimaryContainer },
 });

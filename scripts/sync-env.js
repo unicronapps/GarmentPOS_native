@@ -36,8 +36,6 @@ function syncEnv(rootDir = path.resolve(__dirname, '..')) {
 
   const vars = parseEnvFile(sourceFile);
   const apiUrl = vars.API_URL || '';
-  const storeId = vars.STORE_ID || '';
-  const staffId = vars.STAFF_ID || '';
 
   const escapeSingleQuoted = val =>
     `'${String(val).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
@@ -47,8 +45,6 @@ function syncEnv(rootDir = path.resolve(__dirname, '..')) {
     '// Auto-generated from .env/.env.dev by scripts/sync-env.js',
     'export const ENV = {',
     `  API_URL: ${escapeSingleQuoted(apiUrl)},`,
-    `  STORE_ID: ${escapeSingleQuoted(storeId)},`,
-    `  STAFF_ID: ${escapeSingleQuoted(staffId)},`,
     '} as const;',
     '',
   ].join('\n');
@@ -60,7 +56,7 @@ function syncEnv(rootDir = path.resolve(__dirname, '..')) {
     fs.writeFileSync(targetFile, content, 'utf8');
   }
 
-  return { apiUrl, storeId, sourceFile, targetFile };
+  return { apiUrl, sourceFile, targetFile };
 }
 
 if (require.main === module) {

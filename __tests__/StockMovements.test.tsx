@@ -5,7 +5,8 @@ import { AuthProvider } from '../src/context/AuthContext';
 import { ProductDetailsScreen } from '../src/screens/ProductDetailsScreen';
 import { StockMovementsScreen } from '../src/screens/StockMovementsScreen';
 import { saveAuthSession } from '../src/storage/authStorage';
-import { API_BASE_URL, STATIC_STORE_ID } from '../src/config/api';
+import { API_BASE_URL } from '../src/config/api';
+import { TEST_STORE_ID, TEST_STAFF } from '../jest/testIds';
 import {
   CreateProductApiResponse,
   StockMovementItem,
@@ -17,7 +18,7 @@ const VARIANT_L_ID = 'bd48c885-308f-4d1d-9585-5b46415f7300';
 
 const productFixture: CreateProductApiResponse = {
   id: PRODUCT_ID,
-  store_id: STATIC_STORE_ID,
+  store_id: TEST_STORE_ID,
   name: "Men's Crew Neck T-Shirt",
   category: 'T-Shirts',
   brand: 'HouseBrand',
@@ -29,7 +30,7 @@ const productFixture: CreateProductApiResponse = {
   variants: [
     {
       id: VARIANT_M_ID,
-      store_id: STATIC_STORE_ID,
+      store_id: TEST_STORE_ID,
       product_id: PRODUCT_ID,
       size: 'M',
       colour: 'Black',
@@ -42,7 +43,7 @@ const productFixture: CreateProductApiResponse = {
     },
     {
       id: VARIANT_L_ID,
-      store_id: STATIC_STORE_ID,
+      store_id: TEST_STORE_ID,
       product_id: PRODUCT_ID,
       size: 'L',
       colour: 'Black',
@@ -59,7 +60,7 @@ const productFixture: CreateProductApiResponse = {
 const productMovementsFixture: StockMovementItem[] = [
   {
     id: 'mov-1',
-    store_id: STATIC_STORE_ID,
+    store_id: TEST_STORE_ID,
     variant_id: VARIANT_M_ID,
     qty: -2,
     reason: 'sale',
@@ -70,7 +71,7 @@ const productMovementsFixture: StockMovementItem[] = [
   },
   {
     id: 'mov-2',
-    store_id: STATIC_STORE_ID,
+    store_id: TEST_STORE_ID,
     variant_id: VARIANT_L_ID,
     qty: 15,
     reason: 'purchase',
@@ -81,7 +82,7 @@ const productMovementsFixture: StockMovementItem[] = [
   },
   {
     id: 'mov-3',
-    store_id: STATIC_STORE_ID,
+    store_id: TEST_STORE_ID,
     variant_id: VARIANT_M_ID,
     qty: 20,
     reason: 'purchase',
@@ -97,11 +98,12 @@ describe('StockMovementsScreen & ProductDetails navigation', () => {
     await AsyncStorage.clear();
     await saveAuthSession({
       storeName: 'Urban Threads POS',
-      storeId: STATIC_STORE_ID,
+      storeId: TEST_STORE_ID,
       phoneNumber: '9876543210',
       accessToken: 'dummy-token',
       validPlan: 'PRO',
       validUpto: '2027-12-13',
+      staff: TEST_STAFF,
     });
     jest.restoreAllMocks();
 
@@ -115,7 +117,7 @@ describe('StockMovementsScreen & ProductDetails navigation', () => {
       }
       if (
         url ===
-        `${API_BASE_URL}/stock-movements?store_id=${STATIC_STORE_ID}&product_id=${PRODUCT_ID}`
+        `${API_BASE_URL}/stock-movements?store_id=${TEST_STORE_ID}&product_id=${PRODUCT_ID}`
       ) {
         return {
           ok: true,
@@ -125,7 +127,7 @@ describe('StockMovementsScreen & ProductDetails navigation', () => {
       }
       if (
         url ===
-        `${API_BASE_URL}/stock-movements?store_id=${STATIC_STORE_ID}&variant_id=${VARIANT_M_ID}`
+        `${API_BASE_URL}/stock-movements?store_id=${TEST_STORE_ID}&variant_id=${VARIANT_M_ID}`
       ) {
         return {
           ok: true,

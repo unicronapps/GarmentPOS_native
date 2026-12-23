@@ -21,7 +21,6 @@ import {
   StateView,
   StatTile,
 } from '../components/ui';
-import { STATIC_STAFF_ID, STATIC_STORE_ID } from '../config/api';
 import { useAuth } from '../context/AuthContext';
 import { useVariantLabels } from '../hooks/useVariantLabels';
 import { RootStackParamList } from '../navigation/types';
@@ -73,8 +72,8 @@ export function ReturnItemsScreen({ navigation, route }: Props) {
     variantLabels,
   } = route.params;
   const { tenant, staff, store, accessToken, isRestoring } = useAuth();
-  const storeId = store?.id ?? tenant?.storeId ?? STATIC_STORE_ID;
-  const staffId = staff?.id ?? STATIC_STAFF_ID;
+  const storeId = store?.id ?? tenant?.storeId ?? '';
+  const staffId = staff?.id ?? '';
 
   const submitLockRef = useRef(false);
 

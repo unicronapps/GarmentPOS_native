@@ -1,6 +1,7 @@
 import { buildBill, buildReceiptTest } from '../printing/escpos';
 import { parseProperties, PROPERTY_QUERIES } from '../printing/properties';
 import { buildStickerTest } from '../printing/tspl';
+import { loadBillTemplate } from '../storage/billTemplateStorage';
 import { loadPrinterSettings, printerFor } from '../storage/printerStorage';
 import { StoreProfile, TenantAuthData } from '../types/auth';
 import { CustomerRecord, SaleRecord } from '../types/billing';
@@ -84,6 +85,7 @@ export async function printBill({
         sale: fullSale,
         customer,
         variantLabels: labels,
+        template: await loadBillTemplate(),
       },
       printer.paperWidth,
     ),

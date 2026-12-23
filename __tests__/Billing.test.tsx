@@ -7,11 +7,8 @@ import { AuthProvider } from '../src/context/AuthContext';
 import { BillSuccessScreen } from '../src/screens/BillSuccessScreen';
 import { CreateBillScreen } from '../src/screens/CreateBillScreen';
 import { saveAuthSession } from '../src/storage/authStorage';
-import {
-  API_BASE_URL,
-  STATIC_STAFF_ID,
-  STATIC_STORE_ID,
-} from '../src/config/api';
+import { API_BASE_URL } from '../src/config/api';
+import { TEST_STORE_ID, TEST_STAFF_ID, TEST_STAFF } from '../jest/testIds';
 import { CreateProductApiResponse } from '../src/types/product';
 import {
   CreateCustomerRequest,
@@ -24,7 +21,7 @@ const VARIANT_ID = 'ad48c885-308f-4d1d-9585-5b46415f73bf';
 
 const catalogProduct: CreateProductApiResponse = {
   id: PRODUCT_ID,
-  store_id: STATIC_STORE_ID,
+  store_id: TEST_STORE_ID,
   name: "Men's Crew Neck T-Shirt",
   category: 'T-Shirts',
   brand: 'HouseBrand',
@@ -34,7 +31,7 @@ const catalogProduct: CreateProductApiResponse = {
   variants: [
     {
       id: VARIANT_ID,
-      store_id: STATIC_STORE_ID,
+      store_id: TEST_STORE_ID,
       product_id: PRODUCT_ID,
       size: 'M',
       colour: 'Black',
@@ -51,7 +48,7 @@ const catalogProduct: CreateProductApiResponse = {
 
 const existingCustomer: CustomerRecord = {
   id: 'cust-existing-1',
-  store_id: STATIC_STORE_ID,
+  store_id: TEST_STORE_ID,
   phone: '9876543210',
   name: 'Ramesh Kumar',
   points_balance: 10,
@@ -85,11 +82,12 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
 
     await saveAuthSession({
       storeName: 'Urban Threads POS',
-      storeId: STATIC_STORE_ID,
+      storeId: TEST_STORE_ID,
       phoneNumber: '9876543210',
       accessToken: 'dummy-token',
       validPlan: 'PRO',
       validUpto: '2027-12-13',
+      staff: TEST_STAFF,
     });
     jest.restoreAllMocks();
 
@@ -99,7 +97,7 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
 
         if (
           method === 'GET' &&
-          url === `${API_BASE_URL}/products?store_id=${STATIC_STORE_ID}`
+          url === `${API_BASE_URL}/products?store_id=${TEST_STORE_ID}`
         ) {
           return {
             ok: true,
@@ -134,7 +132,7 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
           method === 'GET' &&
           url ===
             `${API_BASE_URL}/products/variants/by-barcode?store_id=${encodeURIComponent(
-              STATIC_STORE_ID,
+              TEST_STORE_ID,
             )}&barcode=1234567890123`
         ) {
           return {
@@ -153,7 +151,7 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
         if (
           method === 'GET' &&
           url.startsWith(
-            `${API_BASE_URL}/customers?store_id=${STATIC_STORE_ID}&phone=`,
+            `${API_BASE_URL}/customers?store_id=${TEST_STORE_ID}&phone=`,
           )
         ) {
           const phoneQuery = decodeURIComponent(url.split('&phone=')[1] ?? '');
@@ -329,8 +327,8 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
       expect(saleCall).toBeTruthy();
       const saleBody = JSON.parse(saleCall?.[1].body) as CreateSaleRequest;
       expect(saleBody).toMatchObject({
-        store_id: STATIC_STORE_ID,
-        staff_id: STATIC_STAFF_ID,
+        store_id: TEST_STORE_ID,
+        staff_id: TEST_STAFF_ID,
         customer_id: existingCustomer.id,
         items: [{ variant_id: VARIANT_ID, qty: 2 }],
         discount: 0,
@@ -401,7 +399,7 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
       );
       expect(createCustCall).toBeTruthy();
       expect(JSON.parse(createCustCall?.[1].body)).toEqual({
-        store_id: STATIC_STORE_ID,
+        store_id: TEST_STORE_ID,
         phone: '9111222333',
         name: 'Anita Sharma',
       });
@@ -412,8 +410,8 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
       );
       const saleBody = JSON.parse(saleCall?.[1].body) as CreateSaleRequest;
       expect(saleBody).toMatchObject({
-        store_id: STATIC_STORE_ID,
-        staff_id: STATIC_STAFF_ID,
+        store_id: TEST_STORE_ID,
+        staff_id: TEST_STAFF_ID,
         customer_id: 'cust-new-99',
         items: [{ variant_id: VARIANT_ID, qty: 1 }],
         payments: [{ method: 'upi', amount: 200 }],
@@ -651,13 +649,13 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
   test('shows a UPI QR for the exact amount and drops a stale reference', async () => {
     await saveAuthSession({
       storeName: 'Urban Threads POS',
-      storeId: STATIC_STORE_ID,
+      storeId: TEST_STORE_ID,
       phoneNumber: '9876543210',
       accessToken: 'dummy-token',
       validPlan: 'PRO',
       validUpto: '2027-12-13',
       store: {
-        id: STATIC_STORE_ID,
+        id: TEST_STORE_ID,
         name: 'Urban Threads',
         subdomain: null,
         phone: '9876543210',
@@ -669,6 +667,7 @@ describe('CreateBillScreen (barcode, customer lookup/create, POST /sales)', () =
         next_bill_no: 1,
         created_at: '2026-12-01T00:00:00.000Z',
       },
+      staff: TEST_STAFF,
     });
     const tree = await renderWithSearchedItem(createMockNav());
     const find = (testID: string) => tree.root.findByProps({ testID });

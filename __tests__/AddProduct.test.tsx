@@ -8,11 +8,8 @@ import { AddProductScreen } from '../src/screens/AddProductScreen';
 import { saveAuthSession } from '../src/storage/authStorage';
 import * as productService from '../src/services/productService';
 import * as labelPrinterService from '../src/services/labelPrinterService';
-import {
-  API_BASE_URL,
-  STATIC_STAFF_ID,
-  STATIC_STORE_ID,
-} from '../src/config/api';
+import { API_BASE_URL } from '../src/config/api';
+import { TEST_STORE_ID, TEST_STAFF_ID, TEST_STAFF } from '../jest/testIds';
 import { CreateProductApiRequest } from '../src/types/product';
 import {
   generateStoreBarcode,
@@ -75,11 +72,12 @@ describe('AddProductScreen & product utilities', () => {
     productService.clearProductRequestCache();
     await saveAuthSession({
       storeName: 'Urban Threads POS',
-      storeId: STATIC_STORE_ID,
+      storeId: TEST_STORE_ID,
       phoneNumber: '9876543210',
       accessToken: 'dummy-token',
       validPlan: 'PRO',
       validUpto: '2027-12-13',
+      staff: TEST_STAFF,
     });
     jest.restoreAllMocks();
     (globalThis as { fetch?: unknown }).fetch = jest.fn(
@@ -88,7 +86,9 @@ describe('AddProductScreen & product utilities', () => {
         if (
           method === 'GET' &&
           url ===
-            `${API_BASE_URL}/categories?store_id=${encodeURIComponent(STATIC_STORE_ID)}`
+            `${API_BASE_URL}/categories?store_id=${encodeURIComponent(
+              TEST_STORE_ID,
+            )}`
         ) {
           return {
             ok: true,
@@ -96,7 +96,7 @@ describe('AddProductScreen & product utilities', () => {
             json: async () => [
               {
                 id: 'cat-tshirts',
-                store_id: STATIC_STORE_ID,
+                store_id: TEST_STORE_ID,
                 name: 'T-Shirts',
               },
             ],
@@ -105,7 +105,9 @@ describe('AddProductScreen & product utilities', () => {
         if (
           method === 'GET' &&
           url ===
-            `${API_BASE_URL}/brands?store_id=${encodeURIComponent(STATIC_STORE_ID)}`
+            `${API_BASE_URL}/brands?store_id=${encodeURIComponent(
+              TEST_STORE_ID,
+            )}`
         ) {
           return {
             ok: true,
@@ -113,7 +115,7 @@ describe('AddProductScreen & product utilities', () => {
             json: async () => [
               {
                 id: 'brand-house',
-                store_id: STATIC_STORE_ID,
+                store_id: TEST_STORE_ID,
                 name: 'HouseBrand',
               },
             ],
@@ -166,8 +168,8 @@ describe('AddProductScreen & product utilities', () => {
     expect(id1).not.toBe(id2);
 
     const existing = new Set<string>();
-    const b1 = generateStoreBarcode(STATIC_STORE_ID, id1, existing);
-    const b2 = generateStoreBarcode(STATIC_STORE_ID, id2, existing);
+    const b1 = generateStoreBarcode(TEST_STORE_ID, id1, existing);
+    const b2 = generateStoreBarcode(TEST_STORE_ID, id2, existing);
     expect(b1).not.toBe(b2);
     expect(isCompactCode128Barcode(b1)).toBe(true);
     expect(isCompactCode128Barcode(b2)).toBe(true);
@@ -236,23 +238,25 @@ describe('AddProductScreen & product utilities', () => {
         tree.root.findByProps({ testID: 'sizes-chip-M' }).props.onPress();
       });
 
-      expect(
-        tree.root.findByProps({ testID: 'qty-Blue-M' }).props.value,
-      ).toBe('7');
+      expect(tree.root.findByProps({ testID: 'qty-Blue-M' }).props.value).toBe(
+        '7',
+      );
       expect(
         tree.root.findByProps({ testID: 'total-pieces-count' }).props.children,
       ).toBe(7);
 
       // Fill all sets every active cell to 3
       await ReactTestRenderer.act(async () => {
-        tree.root.findByProps({ testID: 'fill-all-input' }).props.onChangeText('3');
+        tree.root
+          .findByProps({ testID: 'fill-all-input' })
+          .props.onChangeText('3');
       });
       await ReactTestRenderer.act(async () => {
         tree.root.findByProps({ testID: 'fill-all-button' }).props.onPress();
       });
-      expect(
-        tree.root.findByProps({ testID: 'qty-Blue-M' }).props.value,
-      ).toBe('3');
+      expect(tree.root.findByProps({ testID: 'qty-Blue-M' }).props.value).toBe(
+        '3',
+      );
       expect(
         tree.root.findByProps({ testID: 'total-pieces-count' }).props.children,
       ).toBe(3);
@@ -262,14 +266,16 @@ describe('AddProductScreen & product utilities', () => {
         tree.root.findByProps({ testID: 'fill-row-Blue' }).props.onPress();
       });
       await ReactTestRenderer.act(async () => {
-        tree.root.findByProps({ testID: 'row-fill-input' }).props.onChangeText('9');
+        tree.root
+          .findByProps({ testID: 'row-fill-input' })
+          .props.onChangeText('9');
       });
       await ReactTestRenderer.act(async () => {
         tree.root.findByProps({ testID: 'row-fill-apply' }).props.onPress();
       });
-      expect(
-        tree.root.findByProps({ testID: 'qty-Blue-M' }).props.value,
-      ).toBe('9');
+      expect(tree.root.findByProps({ testID: 'qty-Blue-M' }).props.value).toBe(
+        '9',
+      );
     } finally {
       await ReactTestRenderer.act(async () => {
         tree?.unmount();
@@ -426,7 +432,7 @@ describe('AddProductScreen & product utilities', () => {
       expect(saveSpy).toHaveBeenCalledTimes(1);
       const savedRequest = saveSpy.mock.calls[0][0];
       expect(savedRequest.product.name).toBe('Linen Kurta');
-      expect(savedRequest.product.store_id).toBe(STATIC_STORE_ID);
+      expect(savedRequest.product.store_id).toBe(TEST_STORE_ID);
       expect(savedRequest.product_images).toHaveLength(1);
       expect(savedRequest.product_images[0].colour).toBe('Black');
       expect(savedRequest.variants).toHaveLength(2);
@@ -450,9 +456,11 @@ describe('AddProductScreen & product utilities', () => {
       const [calledUrl, calledInit] = postCalls[1];
       expect(calledUrl).toBe(`${API_BASE_URL}/products`);
       expect(calledInit.method).toBe('POST');
-      const sentPayload = JSON.parse(calledInit.body) as CreateProductApiRequest;
-      expect(sentPayload.store_id).toBe(STATIC_STORE_ID);
-      expect(sentPayload.staff_id).toBe(STATIC_STAFF_ID);
+      const sentPayload = JSON.parse(
+        calledInit.body,
+      ) as CreateProductApiRequest;
+      expect(sentPayload.store_id).toBe(TEST_STORE_ID);
+      expect(sentPayload.staff_id).toBe(TEST_STAFF_ID);
       expect(sentPayload.name).toBe('Linen Kurta');
       expect(sentPayload.category).toBe('T-Shirts');
       expect(sentPayload.brand).toBe('HouseBrand');

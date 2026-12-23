@@ -6,7 +6,12 @@ import React, {
   useMemo,
   useState,
 } from 'react';
+import { setUnauthorizedHandler } from '../services/apiHelpers';
 import { sendOtp, verifyOtp } from '../services/authService';
+import {
+  clearProductRequestCache,
+  clearStoreDetailsCache,
+} from '../services/productService';
 import {
   clearAuthSession,
   loadAuthSession,
@@ -37,6 +42,11 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+function clearStoreCaches() {
+  clearStoreDetailsCache();
+  clearProductRequestCache();
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [tenant, setTenant] = useState<TenantAuthData | null>(null);
@@ -81,6 +91,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setIsSigningIn(true);
       try {
         const session = await verifyOtp(phoneNumber, otp);
+        // Nothing loaded for an earlier store may carry over
+        clearStoreCaches();
         await saveAuthSession(session);
         setTenant(session);
         return session;
@@ -92,9 +104,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    clearStoreCaches();
     await clearAuthSession();
     setTenant(null);
   }, []);
+
+  // A token the server no longer accepts signs the app out
+  useEffect(() => {
+    if (!tenant) {
+      return;
+    }
+    setUnauthorizedHandler(() => {
+      signOut();
+    });
+    return () => setUnauthorizedHandler(null);
+  }, [tenant, signOut]);
 
   const value = useMemo<AuthContextValue>(
     () => ({

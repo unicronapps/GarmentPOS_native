@@ -1,4 +1,10 @@
 import { Linking, Share } from 'react-native';
+import {
+  BillTemplate,
+  DEFAULT_BILL_TEMPLATE,
+  loadBillTemplate,
+  printedLines,
+} from '../storage/billTemplateStorage';
 import { CustomerRecord, SaleRecord } from '../types/billing';
 import { formatMoney } from './format';
 import { saleItemName } from './saleItem';
@@ -28,11 +34,19 @@ export function buildWhatsAppBillMessage(params: {
   sale: SaleRecord;
   customer?: CustomerRecord | null;
   variantMap?: Map<string, VariantLabelInfo>;
+  template?: BillTemplate;
 }): string {
-  const { storeName, sale, customer, variantMap } = params;
+  const {
+    storeName,
+    sale,
+    customer,
+    variantMap,
+    template = DEFAULT_BILL_TEMPLATE,
+  } = params;
   const lines: string[] = [];
 
   lines.push(`*${storeName?.trim() || 'Garment POS'}*`);
+  lines.push(...printedLines(template.headers));
   lines.push(`Bill #${sale.bill_no}`);
 
   if (sale.created_at) {
@@ -89,8 +103,10 @@ export function buildWhatsAppBillMessage(params: {
     lines.push(`Paid: ${paymentSummary}`);
   }
 
-  lines.push('');
-  lines.push('Thank you for shopping with us!');
+  const footers = printedLines(template.footers);
+  if (footers.length > 0) {
+    lines.push('', ...footers);
+  }
 
   return lines.join('\n');
 }
@@ -121,7 +137,10 @@ export async function sendBillViaWhatsApp(params: {
   customer?: CustomerRecord | null;
   variantMap?: Map<string, VariantLabelInfo>;
 }): Promise<void> {
-  const message = buildWhatsAppBillMessage(params);
+  const message = buildWhatsAppBillMessage({
+    ...params,
+    template: await loadBillTemplate(),
+  });
   const { appUrl, webUrl } = buildWhatsAppUrls(
     params.customer?.phone ?? null,
     message,

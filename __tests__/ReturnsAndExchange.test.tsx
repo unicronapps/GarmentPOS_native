@@ -9,11 +9,8 @@ import { ReturnItemsScreen } from '../src/screens/ReturnItemsScreen';
 import { ReturnsScreen } from '../src/screens/ReturnsScreen';
 import { ReturnDetailsScreen } from '../src/screens/ReturnDetailsScreen';
 import { saveAuthSession } from '../src/storage/authStorage';
-import {
-  API_BASE_URL,
-  STATIC_STAFF_ID,
-  STATIC_STORE_ID,
-} from '../src/config/api';
+import { API_BASE_URL } from '../src/config/api';
+import { TEST_STORE_ID, TEST_STAFF_ID, TEST_STAFF } from '../jest/testIds';
 import {
   CreateReturnRequest,
   CreateSaleRequest,
@@ -31,10 +28,10 @@ const VARIANT_ID = 'ad48c885-308f-4d1d-9585-5b46415f73bf';
 
 const saleFixture: SaleRecord = {
   id: SALE_ID,
-  store_id: STATIC_STORE_ID,
+  store_id: TEST_STORE_ID,
   bill_no: 25,
   customer_id: CUSTOMER_ID,
-  staff_id: STATIC_STAFF_ID,
+  staff_id: TEST_STAFF_ID,
   subtotal: '798.00',
   discount: '0.00',
   tax: '0.00',
@@ -43,7 +40,7 @@ const saleFixture: SaleRecord = {
   items: [
     {
       id: SALE_ITEM_ID,
-      store_id: STATIC_STORE_ID,
+      store_id: TEST_STORE_ID,
       sale_id: SALE_ID,
       variant_id: VARIANT_ID,
       qty: 2,
@@ -58,7 +55,7 @@ const saleFixture: SaleRecord = {
 
 const catalogProduct: CreateProductApiResponse = {
   id: PRODUCT_ID,
-  store_id: STATIC_STORE_ID,
+  store_id: TEST_STORE_ID,
   name: "Men's Crew Neck T-Shirt",
   category: 'T-Shirts',
   brand: 'HouseBrand',
@@ -68,7 +65,7 @@ const catalogProduct: CreateProductApiResponse = {
   variants: [
     {
       id: VARIANT_ID,
-      store_id: STATIC_STORE_ID,
+      store_id: TEST_STORE_ID,
       product_id: PRODUCT_ID,
       size: 'L',
       colour: 'Black',
@@ -91,7 +88,7 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
     await AsyncStorage.clear();
     customerRecord = {
       id: CUSTOMER_ID,
-      store_id: STATIC_STORE_ID,
+      store_id: TEST_STORE_ID,
       phone: '9876543210',
       name: 'Ramesh Kumar',
       points_balance: 0,
@@ -101,11 +98,12 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
 
     await saveAuthSession({
       storeName: 'Urban Threads POS',
-      storeId: STATIC_STORE_ID,
+      storeId: TEST_STORE_ID,
       phoneNumber: '9876543210',
       accessToken: 'dummy-token',
       validPlan: 'PRO',
       validUpto: '2027-12-15',
+      staff: TEST_STAFF,
     });
     jest.restoreAllMocks();
 
@@ -118,20 +116,17 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
         }
         if (
           method === 'GET' &&
-          url === `${API_BASE_URL}/sales?store_id=${STATIC_STORE_ID}`
+          url === `${API_BASE_URL}/sales?store_id=${TEST_STORE_ID}`
         ) {
           return { ok: true, status: 200, json: async () => [saleFixture] };
         }
         if (
           method === 'GET' &&
-          url === `${API_BASE_URL}/returns?store_id=${STATIC_STORE_ID}`
+          url === `${API_BASE_URL}/returns?store_id=${TEST_STORE_ID}`
         ) {
           return { ok: true, status: 200, json: async () => existingReturns };
         }
-        if (
-          method === 'GET' &&
-          url.startsWith(`${API_BASE_URL}/returns/`)
-        ) {
+        if (method === 'GET' && url.startsWith(`${API_BASE_URL}/returns/`)) {
           const id = decodeURIComponent(url.split('/returns/')[1] ?? '');
           const match = existingReturns.find(r => r.id === id);
           if (!match) {
@@ -146,7 +141,7 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
         if (
           method === 'GET' &&
           url ===
-            `${API_BASE_URL}/returns?store_id=${STATIC_STORE_ID}&sale_id=${SALE_ID}`
+            `${API_BASE_URL}/returns?store_id=${TEST_STORE_ID}&sale_id=${SALE_ID}`
         ) {
           return { ok: true, status: 200, json: async () => existingReturns };
         }
@@ -158,7 +153,7 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
         }
         if (
           method === 'GET' &&
-          url === `${API_BASE_URL}/products?store_id=${STATIC_STORE_ID}`
+          url === `${API_BASE_URL}/products?store_id=${TEST_STORE_ID}`
         ) {
           return {
             ok: true,
@@ -274,9 +269,7 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
       });
 
       await ReactTestRenderer.act(async () => {
-        tree.root
-          .findByProps({ testID: 'bill-return-button' })
-          .props.onPress();
+        tree.root.findByProps({ testID: 'bill-return-button' }).props.onPress();
       });
 
       expect(navigateSpy).toHaveBeenCalledWith(
@@ -298,16 +291,16 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
     existingReturns = [
       {
         id: 'ret-prev-1',
-        store_id: STATIC_STORE_ID,
+        store_id: TEST_STORE_ID,
         sale_id: SALE_ID,
         exchange_sale_id: null,
-        staff_id: STATIC_STAFF_ID,
+        staff_id: TEST_STAFF_ID,
         reason: 'earlier return',
         created_at: '2026-12-15T06:10:00.000Z',
         items: [
           {
             id: 'ri-prev-1',
-            store_id: STATIC_STORE_ID,
+            store_id: TEST_STORE_ID,
             return_id: 'ret-prev-1',
             sale_item_id: SALE_ITEM_ID,
             qty: 1,
@@ -378,9 +371,7 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
       ).toBeTruthy();
 
       await ReactTestRenderer.act(async () => {
-        tree.root
-          .findByProps({ testID: 'return-method-cash' })
-          .props.onPress();
+        tree.root.findByProps({ testID: 'return-method-cash' }).props.onPress();
       });
       await ReactTestRenderer.act(async () => {
         await tree.root
@@ -391,13 +382,12 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
       const fetchMock = (globalThis as unknown as { fetch: jest.Mock }).fetch;
       const postReturnCall = fetchMock.mock.calls.find(
         call =>
-          call[0] === `${API_BASE_URL}/returns` &&
-          call[1]?.method === 'POST',
+          call[0] === `${API_BASE_URL}/returns` && call[1]?.method === 'POST',
       );
       expect(postReturnCall).toBeTruthy();
       expect(JSON.parse(postReturnCall?.[1].body)).toEqual({
-        store_id: STATIC_STORE_ID,
-        staff_id: STATIC_STAFF_ID,
+        store_id: TEST_STORE_ID,
+        staff_id: TEST_STAFF_ID,
         sale_id: SALE_ID,
         reason: 'Size issue',
         refund_method: 'cash',
@@ -490,9 +480,7 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
       navigate: jest.fn(),
       replace: billReplaceSpy,
       dispatch: jest.fn(),
-    } as unknown as React.ComponentProps<
-      typeof CreateBillScreen
-    >['navigation'];
+    } as unknown as React.ComponentProps<typeof CreateBillScreen>['navigation'];
 
     const exchangeParams = replaceSpy.mock.calls[0][1];
     const billRoute = {
@@ -543,8 +531,8 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
       );
       expect(saleCall).toBeTruthy();
       expect(JSON.parse(saleCall?.[1].body)).toEqual({
-        store_id: STATIC_STORE_ID,
-        staff_id: STATIC_STAFF_ID,
+        store_id: TEST_STORE_ID,
+        staff_id: TEST_STAFF_ID,
         customer_id: CUSTOMER_ID,
         items: [{ variant_id: VARIANT_ID, qty: 1 }],
         discount: 0,
@@ -568,10 +556,10 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
     existingReturns = [
       {
         id: 'ret-list-1',
-        store_id: STATIC_STORE_ID,
+        store_id: TEST_STORE_ID,
         sale_id: SALE_ID,
         exchange_sale_id: null,
-        staff_id: STATIC_STAFF_ID,
+        staff_id: TEST_STAFF_ID,
         reason: 'size issue',
         created_at: '2026-12-15T06:48:38.673Z',
         refund_method: 'cash',
@@ -579,7 +567,7 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
         items: [
           {
             id: 'ri-1',
-            store_id: STATIC_STORE_ID,
+            store_id: TEST_STORE_ID,
             return_id: 'ret-list-1',
             sale_item_id: SALE_ITEM_ID,
             qty: 1,
@@ -589,10 +577,10 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
       },
       {
         id: 'ret-list-2',
-        store_id: STATIC_STORE_ID,
+        store_id: TEST_STORE_ID,
         sale_id: SALE_ID,
         exchange_sale_id: null,
-        staff_id: STATIC_STAFF_ID,
+        staff_id: TEST_STAFF_ID,
         reason: 'store credit',
         created_at: '2026-12-15T07:00:00.000Z',
         refund_method: 'points',
@@ -600,7 +588,7 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
         items: [
           {
             id: 'ri-2',
-            store_id: STATIC_STORE_ID,
+            store_id: TEST_STORE_ID,
             return_id: 'ret-list-2',
             sale_item_id: SALE_ITEM_ID,
             qty: 1,
@@ -681,10 +669,10 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
     existingReturns = [
       {
         id: 'ret-detail-1',
-        store_id: STATIC_STORE_ID,
+        store_id: TEST_STORE_ID,
         sale_id: SALE_ID,
         exchange_sale_id: null,
-        staff_id: STATIC_STAFF_ID,
+        staff_id: TEST_STAFF_ID,
         reason: 'colour mismatch',
         created_at: '2026-12-15T06:48:38.673Z',
         refund_method: 'points',
@@ -692,7 +680,7 @@ describe('ReturnItemsScreen & Exchange Flow', () => {
         items: [
           {
             id: 'ri-detail-1',
-            store_id: STATIC_STORE_ID,
+            store_id: TEST_STORE_ID,
             return_id: 'ret-detail-1',
             sale_item_id: SALE_ITEM_ID,
             qty: 1,

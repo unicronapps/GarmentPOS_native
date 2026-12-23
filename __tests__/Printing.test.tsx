@@ -31,6 +31,7 @@ import {
 } from '../src/storage/printerStorage';
 import { SaleRecord } from '../src/types/billing';
 import { SavedPrinter } from '../src/types/printer';
+import { TEST_STAFF } from '../jest/testIds';
 
 const RECEIPT: SavedPrinter = {
   address: '00:11:22:33:44:55',
@@ -269,6 +270,7 @@ describe('printing from the app', () => {
       accessToken: 'dummy-token',
       validPlan: 'PRO',
       validUpto: '2027-12-15',
+      staff: TEST_STAFF,
     });
   });
 

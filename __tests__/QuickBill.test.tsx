@@ -16,6 +16,7 @@ import {
   removeQuickBillTerm,
 } from '../src/utils/quickBill';
 import { buildWhatsAppBillMessage } from '../src/utils/whatsappBill';
+import { TEST_STAFF } from '../jest/testIds';
 
 const act = ReactTestRenderer.act;
 const type = (keys: string) =>
@@ -192,6 +193,7 @@ describe('QuickBillScreen', () => {
       accessToken: 'dummy-token',
       validPlan: 'PRO',
       validUpto: '2027-12-15',
+      staff: TEST_STAFF,
     });
     fetchMock = jest.fn(async (url: string, init?: { method?: string }) => {
       const isSale = init?.method === 'POST' && url.endsWith('/sales');

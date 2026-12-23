@@ -8,7 +8,8 @@ import { BillDetailsScreen } from '../src/screens/BillDetailsScreen';
 import { CustomersScreen } from '../src/screens/CustomersScreen';
 import { CustomerDetailsScreen } from '../src/screens/CustomerDetailsScreen';
 import { saveAuthSession } from '../src/storage/authStorage';
-import { API_BASE_URL, STATIC_STORE_ID } from '../src/config/api';
+import { API_BASE_URL } from '../src/config/api';
+import { TEST_STORE_ID, TEST_STAFF } from '../jest/testIds';
 import {
   CustomerRecord,
   LoyaltyEntryRecord,
@@ -18,7 +19,7 @@ import {
 const customersFixture: CustomerRecord[] = [
   {
     id: 'cust-1',
-    store_id: STATIC_STORE_ID,
+    store_id: TEST_STORE_ID,
     phone: '9876543210',
     name: 'Ramesh Kumar',
     points_balance: 24,
@@ -26,7 +27,7 @@ const customersFixture: CustomerRecord[] = [
   },
   {
     id: 'cust-2',
-    store_id: STATIC_STORE_ID,
+    store_id: TEST_STORE_ID,
     phone: '9111222333',
     name: 'Anita Sharma',
     points_balance: 6,
@@ -37,7 +38,7 @@ const customersFixture: CustomerRecord[] = [
 const salesFixture: SaleRecord[] = [
   {
     id: 'sale-1',
-    store_id: STATIC_STORE_ID,
+    store_id: TEST_STORE_ID,
     bill_no: 102,
     customer_id: 'cust-1',
     staff_id: 'staff-1',
@@ -49,7 +50,7 @@ const salesFixture: SaleRecord[] = [
   },
   {
     id: 'sale-2',
-    store_id: STATIC_STORE_ID,
+    store_id: TEST_STORE_ID,
     bill_no: 101,
     customer_id: null,
     staff_id: 'staff-1',
@@ -66,7 +67,7 @@ const saleDetailFixture: SaleRecord = {
   items: [
     {
       id: 'item-1',
-      store_id: STATIC_STORE_ID,
+      store_id: TEST_STORE_ID,
       sale_id: 'sale-1',
       variant_id: 'var-12345678',
       qty: 2,
@@ -79,7 +80,7 @@ const saleDetailFixture: SaleRecord = {
   payments: [
     {
       id: 'pay-1',
-      store_id: STATIC_STORE_ID,
+      store_id: TEST_STORE_ID,
       sale_id: 'sale-1',
       return_id: null,
       staff_id: 'staff-1',
@@ -96,7 +97,7 @@ const saleDetailFixture: SaleRecord = {
 const loyaltyEntriesFixture: LoyaltyEntryRecord[] = [
   {
     id: 'loy-1',
-    store_id: STATIC_STORE_ID,
+    store_id: TEST_STORE_ID,
     customer_id: 'cust-1',
     sale_id: 'sale-1',
     return_id: null,
@@ -106,7 +107,7 @@ const loyaltyEntriesFixture: LoyaltyEntryRecord[] = [
   },
   {
     id: 'loy-2',
-    store_id: STATIC_STORE_ID,
+    store_id: TEST_STORE_ID,
     customer_id: 'cust-1',
     sale_id: 'sale-1',
     return_id: null,
@@ -116,7 +117,7 @@ const loyaltyEntriesFixture: LoyaltyEntryRecord[] = [
   },
   {
     id: 'loy-3',
-    store_id: STATIC_STORE_ID,
+    store_id: TEST_STORE_ID,
     customer_id: 'cust-1',
     sale_id: 'sale-2',
     return_id: null,
@@ -131,16 +132,17 @@ describe('BillsScreen and CustomersScreen', () => {
     await AsyncStorage.clear();
     await saveAuthSession({
       storeName: 'Urban Threads POS',
-      storeId: STATIC_STORE_ID,
+      storeId: TEST_STORE_ID,
       phoneNumber: '9876543210',
       accessToken: 'dummy-token',
       validPlan: 'PRO',
       validUpto: '2027-12-13',
+      staff: TEST_STAFF,
     });
     jest.restoreAllMocks();
 
     (globalThis as { fetch?: unknown }).fetch = jest.fn(async (url: string) => {
-      if (url === `${API_BASE_URL}/sales?store_id=${STATIC_STORE_ID}`) {
+      if (url === `${API_BASE_URL}/sales?store_id=${TEST_STORE_ID}`) {
         return {
           ok: true,
           status: 200,
@@ -154,7 +156,7 @@ describe('BillsScreen and CustomersScreen', () => {
           json: async () => saleDetailFixture,
         };
       }
-      if (url === `${API_BASE_URL}/customers?store_id=${STATIC_STORE_ID}`) {
+      if (url === `${API_BASE_URL}/customers?store_id=${TEST_STORE_ID}`) {
         return {
           ok: true,
           status: 200,
@@ -177,7 +179,7 @@ describe('BillsScreen and CustomersScreen', () => {
       }
       if (
         url ===
-        `${API_BASE_URL}/sales?store_id=${STATIC_STORE_ID}&customer_id=cust-1`
+        `${API_BASE_URL}/sales?store_id=${TEST_STORE_ID}&customer_id=cust-1`
       ) {
         return {
           ok: true,

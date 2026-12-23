@@ -41,7 +41,6 @@ import {
   Section,
   SellButton,
 } from '../components/ui';
-import { STATIC_STAFF_ID, STATIC_STORE_ID } from '../config/api';
 import { useAuth } from '../context/AuthContext';
 import { useBillCustomer } from '../hooks/useBillCustomer';
 import { useDiscardWarning } from '../hooks/useDiscardWarning';
@@ -79,8 +78,8 @@ function parseAmount(text: string): number | null {
 
 export function CreateBillScreen({ navigation, route }: Props) {
   const { tenant, staff, store, accessToken, isRestoring } = useAuth();
-  const storeId = store?.id ?? tenant?.storeId ?? STATIC_STORE_ID;
-  const staffId = staff?.id ?? STATIC_STAFF_ID;
+  const storeId = store?.id ?? tenant?.storeId ?? '';
+  const staffId = staff?.id ?? '';
   const initialCustomer = route.params?.initialCustomer ?? null;
   const initialPointsToRedeem = route.params?.initialPointsToRedeem;
   const exchangeFromBillNo = route.params?.exchangeFromBillNo;

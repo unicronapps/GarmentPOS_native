@@ -1,3 +1,8 @@
+import {
+  BillTemplate,
+  DEFAULT_BILL_TEMPLATE,
+  printedLines,
+} from '../storage/billTemplateStorage';
 import { PaperWidth } from '../types/printer';
 import { PrintableVariantLabel } from '../types/product';
 import { CustomerRecord, SaleRecord } from '../types/billing';
@@ -97,6 +102,8 @@ export interface BillPrintData {
   sale: SaleRecord;
   customer?: CustomerRecord | null;
   variantLabels: Record<string, VariantLabelInfo>;
+  /** The shop's own header and footer lines; the default when left out. */
+  template?: BillTemplate;
 }
 
 function amount(value: number | string | null | undefined): string {
@@ -107,19 +114,28 @@ export function buildBill(
   data: BillPrintData,
   paperWidth: PaperWidth,
 ): number[] {
-  const { store, sale, customer, variantLabels } = data;
+  const {
+    store,
+    sale,
+    customer,
+    variantLabels,
+    template = DEFAULT_BILL_TEMPLATE,
+  } = data;
   const doc = new EscPosDocument(paperWidth);
 
   doc.center(true).bold(true).tall(true).text(store.name);
   doc.tall(false).bold(false);
-  if (store.address) {
+  if (store.address && template.showAddress) {
     doc.text(store.address);
   }
-  if (store.phone) {
+  if (store.phone && template.showPhone) {
     doc.text(`Phone: ${store.phone}`);
   }
-  if (store.gstin) {
+  if (store.gstin && template.showGstin) {
     doc.text(`GSTIN: ${store.gstin}`);
+  }
+  for (const line of printedLines(template.headers)) {
+    doc.text(line);
   }
   doc.center(false).rule();
 
@@ -178,7 +194,10 @@ export function buildBill(
   if (earned > 0) {
     doc.text(`You earned ${earned} points`);
   }
-  doc.text('Thank you for shopping with us!').center(false);
+  for (const line of printedLines(template.footers)) {
+    doc.text(line);
+  }
+  doc.center(false);
   return doc.finish();
 }
 

@@ -3,7 +3,6 @@ import { Alert } from 'react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Button, HelperText } from 'react-native-paper';
 import { KeyboardScreen, Notice, Section } from '../components/ui';
-import { STATIC_STAFF_ID, STATIC_STORE_ID } from '../config/api';
 import { RootStackParamList } from '../navigation/types';
 import { useAuth } from '../context/AuthContext';
 import { ChipSelector } from '../components/product/ChipSelector';
@@ -44,8 +43,8 @@ const DEFAULT_LOW_STOCK_LEVEL = '3';
 
 export function AddProductScreen({ navigation }: Props) {
   const { tenant, staff, store, accessToken, isRestoring } = useAuth();
-  const storeId = store?.id ?? tenant?.storeId ?? STATIC_STORE_ID;
-  const staffId = staff?.id ?? STATIC_STAFF_ID;
+  const storeId = store?.id ?? tenant?.storeId ?? '';
+  const staffId = staff?.id ?? '';
 
   // Product-level UUID generated once on device so save retries remain idempotent
   const productIdRef = useRef<string>(generateUuid());
